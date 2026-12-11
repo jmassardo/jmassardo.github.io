@@ -2,6 +2,7 @@
 layout: post
 title: "AI-Powered Developer Workflows: Beyond the Hype"
 date: 2025-09-12 14:00:00 -0500
+last_updated: 2026-11-25
 category: Blog
 tags: [github-copilot, ai, development, devops, automation, security]
 excerpt: "A real-world look at how AI tools like GitHub Copilot are actually changing the day-to-day life of developers - from bug fixes to security reviews."
@@ -31,7 +32,7 @@ With AI assistance, you can simply highlight the problematic code (say, rows 13-
 
 ### 2. Feature Development: Planning Mode FTW
 
-Here's where things get interesting. When implementing new features, the traditional approach often involves jumping straight into code. But AI tools introduce a planning phase that can save significant time and headaches.
+Here's where things get interesting. When implementing new features, the traditional approach often involves jumping straight into code. But AI tools introduce a planning phase that can save significant time and headaches. Copilot now has this built in: [plan mode](https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/use-copilot-agents/use-plan-mode) in the IDE and in Copilot CLI drafts a plan you can review before any code changes.
 
 **Step 1: Requirements Analysis**
 Instead of diving into implementation, start by having the AI summarize business requirements and generate technical implementation ideas. Create a spec document first - this isn't just busy work, it's strategic thinking aided by AI.
@@ -48,7 +49,7 @@ With a solid plan in place, you can tackle complex features like implementing a 
 
 Let's be honest - nobody loves writing tests. It's important work, but it's often tedious and time-consuming. This is where AI agents really shine.
 
-When Release Management sends you that dreaded test coverage issue, instead of groaning and adding it to your ever-growing backlog, you can assign it directly to a Copilot Coding Agent. The agent can analyze existing code, understand patterns, and generate comprehensive test suites.
+When Release Management sends you that dreaded test coverage issue, instead of groaning and adding it to your ever-growing backlog, you can assign it directly to Copilot cloud agent (called Copilot coding agent when this post was written). The agent can analyze existing code, understand patterns, and generate comprehensive test suites.
 
 **The Reality Check:** This works particularly well for unit tests and standard integration tests. Complex end-to-end tests or tests requiring deep business logic understanding still need human oversight. But for coverage gaps? Let the AI handle it.
 
@@ -66,7 +67,7 @@ The AI can provide additional insights during PR review, either manually trigger
 
 ### 5. Security Issues: Making InfoSec Happy
 
-We all love getting notifications from the security team, right? GitHub Advanced Security with Copilot Autofix changes this dynamic significantly.
+We all love getting notifications from the security team, right? GitHub Code Security (formerly sold as part of GitHub Advanced Security) with [Copilot Autofix](https://docs.github.com/en/code-security/concepts/code-scanning/autofix-for-code-scanning) changes this dynamic significantly.
 
 When you get a CodeQL alert, instead of manually researching the vulnerability and crafting a fix, you can use the Copilot Autofix feature. It analyzes the vulnerable code and generates suggested fixes with explanations.
 
@@ -115,4 +116,4 @@ The future of development isn't about AI replacing developers - it's about devel
 
 ---
 
-*Have questions about AI-powered workflows? Find me on [GitHub](https://github.com/jmassardo) or [LinkedIn](https://www.linkedin.com/in/jenna-massardo/).*
+*Have questions about AI-powered workflows? Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

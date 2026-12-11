@@ -2,6 +2,7 @@
 layout: post
 title: "GitHub Well-Architected for Financial Services: The Leadership Brief"
 date: 2026-11-10 10:08:00 -0600
+last_updated: 2026-12-11
 category: Blog
 tags: [github, well-architected, financial-services, compliance, security, governance, leadership, risk-management]
 excerpt: "Apply all five GitHub Well-Architected pillars in a financial institution: fund platform ownership, resilient delivery, secure development, effective collaboration, and measurable engineering improvement."
@@ -80,11 +81,11 @@ Enterprise enforcement prevents repo-admin opt-outs, but needs central ownership
 
 **Our recommendation:** Platform owns enterprise policies, rulesets, approved pipeline components, and runners. Governance owns [control-selecting properties](/blog/github-waf-financial-services/platform-foundation/#data-classification-with-custom-properties): 100% classification, restrictive new/unclassified defaults, no business-line self-downgrades. Base permissions are None/Read; write access needs approved team grants. Details: [Part 3](/blog/github-waf-financial-services/change-control/) and [Part 6](/blog/github-waf-financial-services/actions-hardening/).
 
-<a id="4-do-we-license-security-everywhere"></a>
+<div id="4-do-we-license-security-everywhere"></div>
 
 ### 4. Where do we require security coverage?
 
-**Secret Protection** and **Code Security** are separately licensed [by unique active committers, not by repository](https://docs.github.com/en/billing/concepts/product-billing/github-advanced-security). That billing metric does not define the risk population: non-developers and people who only create issues or comments can also expose credentials.
+**GitHub Secret Protection** and **GitHub Code Security** are separate license SKUs. GitHub measures license usage by [unique active committers to covered repositories](https://docs.github.com/en/billing/concepts/product-billing/github-advanced-security), using commits pushed in the last 90 days, not by repository count. Some AI-powered features also consume AI credits. The license metric does not define the risk population: non-developers and people who only create issues or comments can also expose credentials.
 
 **Our recommendation:** Enable Secret Protection on every private and internal repository and budget capacity for the full GitHub user population as a conservative planning baseline, not a claim that issue-only activity is billable. Include those users in training and response procedures. Enable Code Security on everything in regulatory scope, with a plan to expand. Details: [Part 4](/blog/github-waf-financial-services/secrets-protection/) and [Part 5](/blog/github-waf-financial-services/code-scanning-supply-chain/).
 
@@ -205,3 +206,7 @@ Authorities and assessment tools are linked beside the decisions above. For the 
 - [About GitHub Enterprise Cloud with data residency](https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency/about-github-enterprise-cloud-with-data-residency)
 
 The full list of regulatory sources by jurisdiction is in the [series overview](/blog/github-waf-financial-services/#the-regulatory-landscape-we-cover).
+
+---
+
+*Turning platform governance into decisions your leadership team can act on? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

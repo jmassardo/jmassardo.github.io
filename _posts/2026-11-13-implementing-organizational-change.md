@@ -227,3 +227,7 @@ When those are true, you're not "rolling out a program" anymore. You've changed 
 - [ ] Measure adoption outcomes, not activity theater.
 
 Organizational change is a systems problem. Design the system, test whether behavior and outcomes improve, and adapt when they don't. Otherwise, culture eats your slide deck for breakfast.
+
+---
+
+*What has helped organizational change stick on your team? I'd love to hear your experiences on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

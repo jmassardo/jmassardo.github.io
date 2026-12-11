@@ -2,6 +2,7 @@
 layout: post
 title: "The .github Folder: Your Repository's Secret Control Center"
 date: 2025-09-10 14:00:00 -0500
+last_updated: 2026-11-25
 category: Blog
 tags: [github, automation, workflows, devops, repository-management, best-practices]
 excerpt: "A comprehensive guide to the .github folder and all the powerful configuration files that can transform your repository from amateur hour to enterprise-grade automation."
@@ -29,6 +30,7 @@ This is where the magic happens. Your `.github/workflows/` directory contains al
 - `security-scan.yml` - Security scanning (because hackers don't take coffee breaks)
 - `dependency-update.yml` - Automated dependency updates (staying current without the pain)
 
+{% raw %}
 ```yaml
 # Example: .github/workflows/ci.yml
 name: Continuous Integration
@@ -42,18 +44,24 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v7
         with:
-          node-version: '18'
+          node-version: '22'
+          cache: npm
       - name: Install dependencies
         run: npm ci
       - name: Run tests
         run: npm test
       - name: Upload coverage
-        uses: codecov/codecov-action@v3
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
 ```
+{% endraw %}
+
+Keep action versions current. Old majors run on deprecated Node runtimes and eventually stop working, and the `dependabot.yml` example below can bump them for you with the `github-actions` ecosystem.
 
 ### Custom Actions (`.github/actions/`)
 
@@ -243,36 +251,47 @@ updates:
 
 ### Auto-Labeling (`.github/labeler.yml`)
 
-Automatically apply labels to PRs based on changed files:
+Automatically apply labels to PRs based on changed files. Since `actions/labeler` v5, each label needs a `changed-files` match object (the old flat list of globs no longer works):
 
 ```yaml
 # .github/labeler.yml
 frontend:
-  - 'src/frontend/**/*'
-  - '**/*.css'
-  - '**/*.scss'
-  - '**/*.js'
-  - '**/*.tsx'
+  - changed-files:
+      - any-glob-to-any-file: ['src/frontend/**', '**/*.css', '**/*.scss', '**/*.tsx']
 
 backend:
-  - 'src/backend/**/*'
-  - 'api/**/*'
-  - '**/*.sql'
+  - changed-files:
+      - any-glob-to-any-file: ['src/backend/**', 'api/**', '**/*.sql']
 
 devops:
-  - '.github/workflows/**/*'
-  - 'docker/**/*'
-  - '**/*.yml'
-  - '**/*.yaml'
+  - changed-files:
+      - any-glob-to-any-file: ['.github/workflows/**', 'docker/**']
 
 documentation:
-  - 'docs/**/*'
-  - '**/*.md'
+  - changed-files:
+      - any-glob-to-any-file: ['docs/**', '**/*.md']
+```
+
+The config file does nothing on its own. Pair it with a workflow that runs [actions/labeler](https://github.com/actions/labeler):
+
+```yaml
+# .github/workflows/labeler.yml
+name: Pull Request Labeler
+on: [pull_request_target]
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@v6
 ```
 
 ## GitHub Copilot Configuration Files
 
-The new kids on the block that make your AI assistant actually useful instead of just confident and wrong.
+The new kids on the block that make your AI assistant actually useful instead of just confident and wrong. This corner of the `.github` folder has grown a lot since this post first went up, so here's the current lineup. The [custom instructions support matrix](https://docs.github.com/en/copilot/reference/custom-instructions-support) shows which Copilot surfaces read which files.
 
 ### Custom Instructions (`.github/copilot-instructions.md`)
 
@@ -303,29 +322,50 @@ This is a [description] built with [tech stack].
 - Follow OWASP guidelines
 ```
 
-### Prompt Templates (`.github/prompts/`)
+### Path-Specific Instructions (`.github/instructions/`)
 
-Reusable prompts for common tasks. Create specialized prompts for code reviews, testing, documentation, and security analysis.
-
-### AI Agents (`.github/agents.md`)
-
-Define specialized AI agents for different aspects of your project:
+Need different rules for different parts of the codebase? Add `*.instructions.md` files with an `applyTo` glob, and Copilot applies them when it works on matching files:
 
 ```markdown
-# Repository AI Agents
-
-## @code-reviewer
-**Specialty**: Code quality and best practices
-**Description**: Reviews code for maintainability, performance, and standards compliance.
-
-## @security-expert
-**Specialty**: Security analysis
-**Description**: Identifies vulnerabilities and provides hardening recommendations.
-
-## @test-generator
-**Specialty**: Test creation
-**Description**: Generates comprehensive test suites with good coverage.
+---
+applyTo: "src/api/**/*.ts"
+---
+# API conventions
+- Validate every request body with the shared zod schemas
+- Return errors in the standard problem+json format
 ```
+
+### Agent Instructions (`AGENTS.md`)
+
+Not technically in `.github/`, but it belongs in this conversation. An `AGENTS.md` at the repository root (plus optional nested ones like `tests/AGENTS.md`) gives build, test, and convention guidance to Copilot cloud agent, Copilot code review, Copilot CLI, VS Code, and other agents that support the open [AGENTS.md format](https://github.com/agentsmd/agents.md).
+
+### Custom Agents (`.github/agents/`)
+
+Define specialized AI agents as individual `.agent.md` files. Earlier versions of this post showed a single `.github/agents.md` roster with `@code-reviewer` handles. Copilot doesn't read that file. Each agent is its own file with YAML front matter ([configuration reference](https://docs.github.com/en/copilot/reference/custom-agents-configuration)):
+
+```markdown
+---
+name: security-expert
+description: Identifies vulnerabilities and provides hardening recommendations without editing code
+tools: ['read', 'search']
+---
+You are a security reviewer. Check changes against the OWASP Top 10, flag hardcoded secrets,
+and give specific remediation steps with file references.
+```
+
+Save it as `.github/agents/security-expert.agent.md`, and it shows up in the agent picker in VS Code and other supported IDEs, in Copilot CLI (`/agent`), and when you start a Copilot cloud agent task on GitHub.
+
+### Agent Skills (`.github/skills/`)
+
+Skills package a reusable workflow as a folder with a `SKILL.md` file (front matter needs `name` and `description`) plus any scripts or templates it needs. Copilot loads a skill when your request matches its description, or you can call it as a slash command. See [About agent skills](https://docs.github.com/en/copilot/concepts/customizations/agent-skills).
+
+### Prompt Files (`.github/prompts/`)
+
+Reusable prompts invoked as slash commands. Files must be named `*.prompt.md`. They're still supported in Visual Studio and in VS Code's Local harness, but VS Code is [steering new reusable workflows toward skills](https://code.visualstudio.com/docs/agent-customization/prompt-files) because the Local harness is deprecated and scheduled for removal in February 2027.
+
+### Copilot Cloud Agent Environment (`.github/workflows/copilot-setup-steps.yml`)
+
+If you assign work to Copilot cloud agent (formerly Copilot coding agent), this special workflow preinstalls your tools and dependencies before the agent starts. It must contain a single job named `copilot-setup-steps` and only runs from the default branch. See [Customizing the development environment for Copilot cloud agent](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/customize-the-agent-environment).
 
 ## Repository Settings and Automation
 
@@ -333,7 +373,7 @@ Some additional files that help with repository management and third-party integ
 
 ### Repository Settings (`.github/settings.yml`)
 
-If you use the Probot Settings app, you can manage repository settings as code:
+If you use the community-maintained [Probot Settings app](https://github.com/repository-settings/app), you can manage repository settings as code. (For org-wide settings as code, look at [safe-settings](https://github.com/github/safe-settings), and consider repository rulesets instead of classic branch protection.)
 
 ```yaml
 # .github/settings.yml
@@ -391,15 +431,23 @@ Here's how a well-organized `.github` folder should look:
 │   ├── ci.yml
 │   ├── deploy.yml
 │   ├── security-scan.yml
-│   └── dependency-updates.yml
+│   ├── labeler.yml
+│   ├── dependency-updates.yml
+│   └── copilot-setup-steps.yml   # if you use Copilot cloud agent
 ├── ISSUE_TEMPLATE/
 │   ├── bug_report.md
 │   ├── feature_request.md
 │   └── config.yml
+├── instructions/
+│   └── api.instructions.md
+├── agents/
+│   ├── code-reviewer.agent.md
+│   └── security-expert.agent.md
+├── skills/
+│   └── generate-tests/
+│       └── SKILL.md
 ├── prompts/
-│   ├── code-review.md
-│   ├── security-review.md
-│   └── testing.md
+│   └── release-notes.prompt.md
 ├── scripts/
 │   ├── deploy.sh
 │   └── validate-config.py
@@ -407,7 +455,7 @@ Here's how a well-organized `.github` folder should look:
 │   └── custom-action/
 │       └── action.yml
 ├── copilot-instructions.md
-├── agents.md
+├── labeler.yml
 ├── CODEOWNERS
 ├── dependabot.yml
 ├── PULL_REQUEST_TEMPLATE.md
@@ -423,7 +471,7 @@ Here's how a well-organized `.github` folder should look:
 - Use lowercase with hyphens for workflow files: `deploy-production.yml`
 - Use UPPERCASE for community health files: `CONTRIBUTING.md`
 - Be descriptive with issue templates: `bug_report.md`, `feature_request.md`
-- Organize prompts by purpose: `code-review.md`, `security-analysis.md`
+- Name Copilot customizations by purpose with the required suffix: `code-reviewer.agent.md`, `api.instructions.md`, `release-notes.prompt.md`, `skills/generate-tests/SKILL.md`
 
 ### Maintenance Tips
 
@@ -445,9 +493,9 @@ The `.github` folder is your repository's command center, and properly configuri
 
 ### Next Level Setup
 1. **Implement CODEOWNERS** for automatic review assignments
-2. **Configure GitHub Copilot** with custom instructions and prompts
+2. **Configure GitHub Copilot** with custom instructions, `AGENTS.md`, and skills
 3. **Set up auto-labeling** and other automation helpers
-4. **Create specialized agents** for different aspects of your project
+4. **Create custom agents** in `.github/agents/` for different aspects of your project
 
 ### Pro Tips for Success
 - **Start small and iterate** - Don't try to implement everything at once
@@ -471,10 +519,11 @@ Remember: the goal isn't to have the most complex `.github` folder possible – 
 **Additional Resources:**
 - [GitHub Actions Documentation](https://docs.github.com/en/actions)
 - [GitHub Community Health Files](https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file)
-- [Dependabot Configuration Reference](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file)
-- [GitHub Copilot Custom Instructions](https://docs.github.com/en/copilot/customizing-copilot/adding-custom-instructions-for-github-copilot)
+- [Dependabot configuration reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference)
+- [GitHub Copilot Repository Custom Instructions](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions)
+- [Custom Agents Configuration](https://docs.github.com/en/copilot/reference/custom-agents-configuration)
 - [CODEOWNERS Syntax](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners)
 
 ---
 
-*Questions about repository configuration? Find me on [GitHub](https://github.com/jmassardo) or [LinkedIn](https://www.linkedin.com/in/jenna-massardo/).*
+*Questions about repository configuration? Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

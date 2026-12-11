@@ -5,6 +5,7 @@ date:   2026-04-28 10:00:00 -0500
 category: Blog
 tags: [devops, automation, hardware, reverse-engineering, solar, modbus, home-assistant]
 excerpt: "How we tapped the internal RS485 bus in a GRECELL H1200, decoded Modbus RTU traffic, and pulled real telemetry into Home Assistant."
+last_updated: 2026-11-25
 ---
 
 I built an off-grid roadside camera relay for our neighborhood, and I needed one thing that the power station did not provide: data. The GRECELL H1200 had no app, no API, no Bluetooth, and no cloud integration. Just an LCD. Good enough for camping. Not good enough when you want proactive alerts before your cameras go dark.
@@ -107,8 +108,8 @@ At this point, I finally had the right bus, the right protocol, and repeatable c
 
 If you want specs:
 
-- [Modbus Application Protocol Specification](https://modbus.org/docs/Modbus_Application_Protocol_V1_1b3.pdf)
-- [Modbus over Serial Line Specification](https://modbus.org/docs/Modbus_over_serial_line_V1_02.pdf)
+- [Modbus Application Protocol Specification](https://www.modbus.org/file/secure/modbusprotocolspecification.pdf)
+- [Modbus over Serial Line Specification](https://www.modbus.org/file/secure/modbusoverserial.pdf)
 
 ## Turning Raw Registers Into Real Metrics
 
@@ -160,7 +161,7 @@ Software path:
 
 Useful references:
 
-- [ESPHome Modbus Controller](https://esphome.io/components/modbus_controller.html)
+- [ESPHome Modbus Controller](https://esphome.io/components/modbus_controller/)
 - [Home Assistant Energy Dashboard](https://www.home-assistant.io/docs/energy/)
 
 ## Summary and Key Takeaways
@@ -177,3 +178,7 @@ Here is your action plan if you are doing similar reverse engineering:
 6. Plan for missing values by deriving what you need.
 
 The fun part is that this started as a basic "I need battery alerts" task for a roadside camera setup and turned into protocol archaeology. The useful part is that it now produces reliable telemetry every day.
+
+---
+
+*Have your own protocol archaeology story or telemetry project? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

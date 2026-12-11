@@ -2,6 +2,7 @@
 layout: post
 title: "GitHub Well-Architected for Financial Services, Part 7: Copilot and AI Agents"
 date: 2026-11-10 10:07:00 -0600
+last_updated: 2026-12-11
 category: Blog
 tags: [github, well-architected, financial-services, compliance, security, governance, copilot, ai, agents, model-risk]
 excerpt: "Apply the financial institution's GitHub operating model to optional Copilot adoption: choose useful workflows, evaluate outcomes, govern providers and data, and retain independent review of agent changes."
@@ -101,11 +102,11 @@ Document your second-line-approved risk framing:
 |---|---|---|---|---|
 | **Licensing** | Business/Enterprise seats. Users may also hold personal plans, which are cancelled once they receive a Business or Enterprise seat ([policies](https://docs.github.com/en/copilot/concepts/enterprise/policies)). | Managed users [cannot sign up for Copilot Pro or Free](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/understanding-iam-for-enterprises/abilities-and-restrictions-of-managed-user-accounts); seats only via your enterprise. | Same as EMU. | [Not hosted on GHES](https://docs.github.com/en/enterprise-server@3.22/copilot/copilot-on-ghes/about-copilot-on-ghes). Licenses and policies live on your GitHub.com or GHE.com enterprise. |
 | **IdP-driven seats** | Enterprise teams (manual membership). | Enterprise teams [synced to IdP groups](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-users-in-your-enterprise/create-enterprise-teams) via SCIM. | Same as EMU. | Via the cloud enterprise account. |
-| **Model data boundary** | Global model endpoints. | Global model endpoints. | Optional **Restrict Copilot to data residency compliant models** policy (US and EU regions; +10% AI credits) ([docs](https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency/github-copilot-with-data-residency)). | Air-gapped Copilot CLI with your own model provider is **technical preview; excluded from production**. No production air-gapped implementation is provided here. |
-| **Agent event streaming** | Not available. | **Public preview; excluded from production**. Use documented GA audit exports for available events. | Same as EMU. | Not applicable. |
+| **Model data boundary** | No GHE.com regional model restriction. | No GHE.com regional model restriction. | Optional **Restrict Copilot to data residency compliant models** policy (US and EU regions; +10% AI credits on compliant requests) ([docs](https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency/github-copilot-with-data-residency)). | [Air-gapped Copilot CLI](https://docs.github.com/en/enterprise-server@3.22/copilot/copilot-on-ghes/about-copilot-on-ghes) with an administrator-configured model provider is **GA starting in 3.22.3**; earlier 3.22 patches are technical preview. It does not need a GitHub cloud connection or Copilot seat. This guide does not prescribe an air-gapped implementation. |
+| **Agent session streaming** | Not in the documented preview scope. | [Public preview for EMU](https://blog.github.com/changelog/2026-07-02-copilot-agent-session-streaming-is-now-in-public-preview/); excluded from production. | Verify availability on your enterprise; excluded from production. | Not applicable. |
 | **Cloud agents** | Available. | Available, except in managed users' personal repos. | Available. | Not available against GHES repositories. |
 
-Individual-plan interaction data **may** be used for training ([model hosting](https://docs.github.com/en/copilot/reference/ai-models/model-hosting)). Everyone touching company code needs an enterprise-issued seat.
+Individual-plan interaction data **may** be used for training ([model hosting](https://docs.github.com/en/copilot/reference/ai-models/model-hosting)). For this cloud rollout, use enterprise-issued Copilot access for company code, not individual plans.
 
 ## Rollout prerequisites
 
@@ -255,13 +256,13 @@ Write access, network access, and issue-text prompts make agents a different con
 
 **Why:** [Third-party agents](https://docs.github.com/en/copilot/concepts/agent-capabilities/about-agents/about-third-party-coding-agents) are **public preview** and add providers requiring change/TPRM review ([US-3PRM-2023](https://www.federalreserve.gov/supervisionreg/srletters/SR2304.htm), [EU-DORA-28-30](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32022R2554#art_28)).
 
-**How:** In **AI controls > Copilot > Configure features & clients**, choose **Enabled for selected organizations** ([managing Copilot in the cloud](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/manage-agents/manage-copilot-in-the-cloud)). This also enables cloud sandboxes, which can't be disabled separately. Only users with write access can trigger the agent.
+**How:** In **AI controls > Copilot > Configure features & clients**, choose **Enabled for selected organizations** ([managing Copilot in the cloud](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/manage-agents/manage-copilot-in-the-cloud)). This also enables cloud sandboxes, which can't be disabled separately. Review each selected organization's **Repository access** settings; repositories must be included for chat about them or for delegating work. Verify permissions for the particular entry point rather than treating repository write access as a universal control.
 
 Apply the [AI data/session policy](#ai-data-session-access-and-privacy) to each route, not just the organization toggle.
 
 ### Where it runs: sandbox vs. Actions
 
-Sessions use **cloud sandboxes** (default where selectable) or **Actions** ([sandbox docs](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/about-cloud-sandboxes)). Issue assignment and PR `@Copilot` mentions still use Actions:
+The [Copilot in the cloud interface](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github) lists **Cloud**, **Actions**, and **Remote** (a connected custom environment). This comparison covers Cloud and Actions only; evaluate Remote separately and do not assume the same controls apply. Cloud sandboxes are the default where Cloud and Actions are selectable. Issue assignment and PR `@Copilot` mentions use Actions:
 
 | Control | Cloud sandbox | GitHub Actions |
 |---|---|---|
@@ -273,7 +274,7 @@ Sessions use **cloud sandboxes** (default where selectable) or **Actions** ([san
 
 Sandbox **dotfiles** can import personal instructions, skills, and agents. Apply the AUP and [configuration policy](#ai-configuration-governance).
 
-**Actions-path decision:** Managed MCP allowlists do **not** cover Actions. Disable that agent route for Confidential/Restricted repos; permit only tested sandbox/client routes with restricted credentials. Cloud enablement exposes both routes. An AUP saying “sandbox” does not disable Actions.
+**Actions-path decision:** Managed MCP allowlists do **not** cover Actions. Disable that agent route for Confidential/Restricted repos; permit only tested sandbox/client routes with restricted credentials. Cloud enablement alone does not restrict execution to sandboxes. An AUP saying “sandbox” does not disable Actions.
 
 If route restriction is unenforceable, disable affected organizations' cloud-agent access. Lower-classification exceptions need **AI service owner and data owner** acceptance, expiry, and second-line approval. Review repo/custom-agent MCP definitions, remove unauthorized servers, isolate credentials, independently control supported egress, and monitor drift. Never grant production OIDC or broad enterprise tokens to setup.
 
@@ -397,7 +398,7 @@ Apply [shared configuration governance](#ai-configuration-governance), then test
 | [Agent audit log fields](https://docs.github.com/en/copilot/reference/enterprise-administrators/agentic-audit-log-events) | `actor_is_agent`, `agent_session_id`, `user` (the human) | `actor:Copilot` filter covers 180 days in the UI |
 | [Audit log streaming](https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/streaming-the-audit-log-for-your-enterprise) | Policy, seat, and repo events | Use GA streaming for documented available events; reserve API/export retrieval for targeted investigation or bounded recovery. Separate agent session event streaming is **public preview; excluded from production** |
 | Copilot usage records streaming/API | Content-bearing usage records where supported | **Public preview; excluded from production**. Use approved GA audit and change records; if they cannot meet mandatory evidence requirements, block the affected workflow. |
-| [Usage metrics API](https://docs.github.com/en/rest/copilot/copilot-usage-metrics) | Adoption, per-user and per-repo activity | Up to 1 year of history |
+| [Usage metrics API](https://docs.github.com/en/rest/copilot/copilot-usage-metrics) | Adoption and activity; user-level 1-day and 28-day reports include [pull request counts](https://blog.github.com/changelog/2026-12-04-copilot-usage-metrics-api-adds-pull-request-activity-to-user-reports/) | User rows cover Copilot-active users only; do not use them as a complete change or review population. |
 | OpenTelemetry via managed settings | Supported client-side telemetry, not every agent route | Start with `capture.identity` only and content capture off; test payloads per client/harness ([managed settings reference](https://docs.github.com/en/copilot/reference/enterprise-administrators/enterprise-managed-settings)) |
 
 Build the evidence population through the supported GA interfaces, with an explicit coverage and collection-health assessment:
@@ -460,7 +461,7 @@ Previous: [Part 6: CI/CD and GitHub Actions Hardening](/blog/github-waf-financia
 
 ### Source notes
 
-Product documentation was checked November 5, 2026; [Copilot on GitHub.com](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-on-github) records the October 28 consolidation into **Copilot in the cloud**. Regulatory authorities were checked November 6:
+GitHub announced the connected [Copilot in the cloud experience](https://blog.github.com/changelog/2026-10-28-work-from-anywhere-with-a-new-connected-copilot-cloud-experience/) on October 28, 2026. Regulatory authorities were checked November 6:
 
 - [SR 26-2](https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm) replaced SR 11-7 on **April 17, 2026**; [OCC 2026-13](https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-13.html) replaced OCC 2011-12. Both exclude generative/agentic AI.
 - [OSFI E-23](https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027) includes AI/ML from **May 1, 2027**. [AMF's guideline](https://lautorite.qc.ca/en/professionals/deposit-institutions-and-trust-companies/guidelines/operational-risk/third-party-risk-management-guideline) starts **April 1, 2027**, with transitional treatment for existing contracts.
@@ -476,3 +477,7 @@ Authorities are linked in [the requirements](#the-requirements); implementation 
 - [Copilot plans](https://docs.github.com/en/copilot/get-started/plans), [policy-supported surfaces](https://docs.github.com/en/copilot/reference/supported-surfaces-for-policies), and [registry restriction](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-mcp-usage/restrict-based-on-registry) (public preview, not our baseline).
 - [Copilot metrics definitions](https://docs.github.com/en/copilot/concepts/billing-and-usage/copilot-usage-metrics/copilot-metrics) and [monitoring agentic activity](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/manage-agents/monitor-agentic-activity).
 - Interagency TPRM companion authorities: [OCC 2023-17](https://www.occ.gov/news-issuances/bulletins/2023/bulletin-2023-17.html) and [Federal Register publication](https://www.federalregister.gov/documents/2023/06/09/2023-12340/interagency-guidance-on-third-party-relationships-risk-management).
+
+---
+
+*Working through Copilot governance or agent controls in a regulated environment? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

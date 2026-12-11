@@ -2,6 +2,7 @@
 layout: post
 title: "Metrics That Actually Matter"
 date: 2026-01-23 7:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [engineering, metrics, observability, devops, leadership, dora, space]
 excerpt: "After tearing down bad metrics, it's time to build something better. A practical framework for measurements that reflect flow, resilience, learning, and team health."
@@ -45,7 +46,7 @@ Note the emphasis on full picture. Cycle time (just the development portion) is 
 
 How many things are in flight at once?
 
-High WIP usually means low throughput. It means context switching, partial completions, and work blocking other work. Little's Law tells us that lead time equals WIP divided by throughput. Want shorter lead times? Reduce WIP.
+High WIP can mean context switching and work blocking other work. In a stable system, [Little's Law](https://doi.org/10.1287/opre.9.3.383) relates long-run averages: average lead time equals average WIP divided by average throughput, measured across the same workflow boundaries. If throughput holds steady, lower WIP means shorter average lead time. Watch both measures when you change your WIP limit.
 
 WIP limits are a core principle of flow-based systems like Kanban. If your WIP is consistently high and rising, you're probably going slower than you could be.
 
@@ -223,5 +224,7 @@ Regular retrospectives, skip-level conversations, anonymous surveys, and informa
 ---
 
 *This is Part 3 of a three-part series on engineering metrics. Previously: [You're Measuring It Wrong]({% post_url 2026-01-19-youre-measuring-it-wrong %}) and [The Lies Your Metrics Tell]({% post_url 2026-01-21-the-lies-your-metrics-tell %}).*
+
+---
 
 *Building a metrics practice at your organization? Have examples of what works (or doesn't)? I'm always interested in hearing how this plays out in the real world. Reach out on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo). You can also reach me via [email](mailto:jenna@dxrf.com).*

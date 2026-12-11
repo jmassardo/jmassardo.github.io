@@ -2,6 +2,7 @@
 layout: post
 title: "GitHub Well-Architected for Financial Services, Part 1: Platform Foundation and Data Boundaries"
 date: 2026-11-10 10:01:00 -0600
+last_updated: 2026-12-11
 category: Blog
 tags: [github, well-architected, financial-services, compliance, security, governance, data-residency, enterprise-managed-users, audit-log]
 excerpt: "Run GitHub as a financial institution's engineering platform: clear service ownership, deliberate data boundaries, measurable operations, and rehearsed recovery backed by defensible evidence."
@@ -195,7 +196,7 @@ Platform differences follow; detailed identity, pipeline, and optional AI-servic
 | **GitHub Pages** | Public or private per [org policy](https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-organization-settings/managing-the-publication-of-github-pages-sites-for-your-organization). | [Private only](https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site). | Private only (EMU). | Instance-wide; [public sites expose every site](https://docs.github.com/en/enterprise-server@3.22/admin/configuring-settings/configuring-user-applications-for-your-enterprise/configuring-github-pages-for-your-enterprise). |
 | **Data location** | GitHub.com (US by default). | US | [EU, Australia, US, or Japan](https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency/about-github-enterprise-cloud-with-data-residency), with [documented exceptions](https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency/about-storage-of-your-data-with-data-residency). | Wherever you run it. |
 | **Network restriction** | [Enterprise IP allow list](https://docs.github.com/en/enterprise-cloud@latest/admin/configuring-settings/hardening-security-for-your-enterprise/restricting-network-traffic-to-your-enterprise-with-an-ip-allow-list). | IP allow list, or IdP conditional access with Entra ID OIDC. | Same as EMU. | Your own network and firewall. |
-| **Audit retention** | [180 days; Git events 7 days](https://docs.github.com/en/enterprise-cloud@latest/admin/concepts/security-and-compliance/audit-log-for-an-enterprise). Stream to keep more. | Same. | Same; [S3 streaming via OIDC unavailable](https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency/feature-overview-for-github-enterprise-cloud-with-data-residency). | [Indefinite unless you configure otherwise](https://docs.github.com/en/enterprise-server@3.22/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/about-the-audit-log-for-your-enterprise). |
+| **Audit retention** | [180 days; Git events 7 days](https://docs.github.com/en/enterprise-cloud@latest/admin/concepts/security-and-compliance/audit-log-for-an-enterprise). Stream to keep more. | Same. | Same; [S3 streaming via OIDC is supported](https://blog.github.com/changelog/2026-11-19-s3-audit-log-streaming-with-openid-connect-expands-to-ghe-com/). | [Indefinite unless you configure otherwise](https://docs.github.com/en/enterprise-server@3.22/admin/concepts/security-and-compliance/audit-log-for-an-enterprise). |
 | **Backup and DR** | Vendor platform recovery plus institution-owned code and metadata recovery. | Same. | Same, with location constraints for archives too. | **Yours**: [Backup Service](https://docs.github.com/en/enterprise-server@3.22/admin/backing-up-and-restoring-your-instance/about-the-backup-service-for-github-enterprise-server), off-site archives, HA, upgrades. |
 | **Vendor reports** | [Compliance tab](https://docs.github.com/en/enterprise-cloud@latest/admin/overview/accessing-compliance-reports-for-your-enterprise) (SOC 1/2, ISO 27001, PCI AoC, more). | Same. | Same. | Hosting controls are yours to evidence. |
 
@@ -227,20 +228,20 @@ Residency supports **[EU-GDPR-44](https://eur-lex.europa.eu/legal-content/EN/TXT
 ### How
 
 - Walk through GitHub's [Choosing an enterprise type](https://docs.github.com/en/enterprise-cloud@latest/admin/concepts/enterprise-fundamentals/choose-an-enterprise-type) questions with security, privacy, and legal in the room.
-- For GHE.com, review the [feature overview](https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency/feature-overview-for-github-enterprise-cloud-with-data-residency) for gaps (Marketplace, some preview features, S3 via OIDC streaming).
+- For GHE.com, review the [feature overview](https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency/feature-overview-for-github-enterprise-cloud-with-data-residency) for gaps, including Marketplace discovery, purchase and direct installation, and some preview features.
 - Contractors and vendors? EMU's [guest collaborator role](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-users-in-your-enterprise/enabling-guest-collaborators) gives IdP-provisioned outsiders access without automatic access to every internal repository.
 
 ### Verify
 
 The **architecture decision record** names model, region, data flows, gaps, approvers, and assessments. It records a decision, not proof of lawful processing or transfers.
 
-For **each control gap**, link a compensating control, accountable owner, implementation evidence, negative test, review/expiry date, and residual-risk decision. An unresolved mandatory-control gap blocks reliance or the affected activity; listing it in an ADR is not acceptance. Reassess the compensation when the service or requirement changes. For example, GHE.com's lack of S3 streaming with OIDC requires the [streaming credential controls below](#audit-logging-and-siem-streaming), or a tested supported alternative destination.
+For **each control gap**, link a compensating control, accountable owner, implementation evidence, negative test, review/expiry date, and residual-risk decision. An unresolved mandatory-control gap blocks reliance or the affected activity; listing it in an ADR is not acceptance. Reassess the compensation when the service or requirement changes. For example, if you used long-lived S3 credentials while GHE.com lacked OIDC support, test federated delivery and archive reconciliation before retiring the old credentials.
 
 Privacy and legal review the [DPA](https://github.com/customer-terms/github-data-protection-agreement), subprocessors, support access, billing, telemetry, Copilot, and secret-validation data. For **covered personal-data transfers**, document the Chapter V mechanism and required assessment, including transfer impact assessment/supplementary measures where Article 46 reliance requires them. Out-of-region storage is not automatically a covered transfer. Reassess material service, model, region, or subprocessor changes.
 
 ### Feature availability and preview controls
 
-**Production uses supported, generally available releases and features only.** A GA platform release can still contain preview features; verify both the release and each capability. GHES 3.22 is the GA reference series, not a promise of cloud parity. Record documentation check date, license/version, release status, applicable terms, assurance scope, owner, and operating evidence for each production capability.
+**Production uses supported, generally available releases and features only.** A GA platform release can still contain preview features; a patch can also change a feature's status. Use the [GHES 3.22 release notes](https://docs.github.com/en/enterprise-server@3.22/admin/release-notes) to verify the installed patch, not just the series number. GHES 3.22 is this series' comparison baseline, not a promise of cloud parity. Record documentation check date, license/version, release status, applicable terms, assurance scope, owner, and operating evidence for each production capability.
 
 **Beta, preview, and release-candidate capabilities are excluded from this series' production baseline, even as supplemental controls.** Use the documented GA implementation instead. If no GA implementation meets the requirement, do not enable the affected production capability until a supported solution is approved and tested. Risk acceptance is not a route to introducing preview dependencies into this baseline.
 
@@ -473,7 +474,7 @@ GHEC retains [180 days of audit events, seven days of Git events](https://docs.g
 - Enable **API Request Events** on the same page. Only security-relevant endpoints are streamed, but that's what you want.
 - Enable [source IP display](https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/displaying-ip-addresses-in-the-audit-log-for-your-enterprise) after privacy review of IP storage obligations.
 - Multi-endpoint streaming is **preview** and excluded from production. Stream once to an approved durable destination using GA streaming, then use a controlled downstream pipeline to feed the SIEM and immutable archive.
-- **GHES:** [default indefinite retention](https://docs.github.com/en/enterprise-server@3.22/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/about-the-audit-log-for-your-enterprise) is not independent recovery. [Stream](https://docs.github.com/en/enterprise-server@3.22/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/streaming-the-audit-log-for-your-enterprise) or forward off-box.
+- **GHES:** [default indefinite retention](https://docs.github.com/en/enterprise-server@3.22/admin/concepts/security-and-compliance/audit-log-for-an-enterprise) is not independent recovery. [Stream](https://docs.github.com/en/enterprise-server@3.22/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/streaming-the-audit-log-for-your-enterprise) or forward off-box.
 
 If streaming is temporarily unavailable, treat the loss of delivery as an operational incident with an owner and restoration deadline. Use an approved supported forwarding alternative where available; do not replace streaming with a recurring API collection loop. Missing mandatory evidence blocks reliance on the affected control until coverage is restored or an independently approved alternative meets the requirement.
 
@@ -659,3 +660,7 @@ Official regulatory sources are linked in [the requirements](#the-requirements);
 - [Governance design principles](https://learn.github.com/well-architected/library/governance/design-principles/)
 - [Governance checklist](https://learn.github.com/well-architected/library/governance/checklist/)
 - [REST API endpoints for organizations](https://docs.github.com/en/enterprise-cloud@latest/rest/orgs/orgs)
+
+---
+
+*Questions about GitHub platform foundations or data boundaries? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

@@ -5,23 +5,27 @@ date: 2026-05-08 10:00:00 -0500
 category: Blog
 tags: [ai, developer-tools, copilot, devops, best-practices, productivity]
 excerpt: "Your AI coding tools burn tokens on every interaction. Here's how to get better results with fewer tokens - from writing effective instructions to choosing the right interaction mode."
+last_updated: 2026-12-11
 ---
 
-Every time you hit Tab on a Copilot suggestion, ask a question in chat, or kick off an agent task, you're spending tokens. Those tokens translate to latency, context window pressure, and (depending on your plan) real cost.
+Every chat turn or agent task uses model tokens. Those tokens affect latency and context window pressure, and metered Copilot features consume GitHub AI credits. Inline completions and next edit suggestions aren't billed in AI credits.
 
 The good news? Most developers are leaving significant performance on the table. A few deliberate practices can get you faster responses, better suggestions, and more effective agent interactions without changing your tooling.
 
 ## Why This Matters for Your Daily Workflow
 
-You might be thinking "I'm on an unlimited Copilot plan, why do I care about tokens?" Three reasons:
+You might be thinking "my company pays for Copilot, why do I care about tokens?" Four reasons:
 
 | Concern | Impact on you |
 |---------|---------------|
+| **Cost** | Copilot converts metered chat, agent, and CLI usage into AI credits. Token type and model affect how quickly that usage draws down your allowance. |
 | **Response quality** | Bloated context dilutes the signal. Less noise = better suggestions. |
 | **Speed** | More tokens = slower responses. Tight context means faster completions. |
 | **Context window limits** | Every model has a ceiling. Waste it on irrelevant context and the model can't see what matters. |
 
-Here's the thing - even with unlimited plans, you're still bounded by context windows and latency. A 200K token context window sounds huge until your agent is reading your entire `node_modules` directory trying to understand a one-line change.
+Under [usage-based billing for organizations and enterprises](https://docs.github.com/en/copilot/concepts/billing-and-usage/organizations-and-enterprises/billing), input, output, and cached tokens are priced by model and converted to AI credits (1 credit = $0.01 USD). Business and Enterprise seats contribute a monthly allowance to a shared pool. Additional usage depends on the paid-usage policy and budget settings. Copilot Chat, Copilot CLI, the cloud agent, and Spaces consume credits; inline code completions and next edit suggestions do not.
+
+That means the instruction file loaded on every chat request, and the agent that reads 40 files to make a one-line change, now show up on a bill or eat into your team's shared pool. And even with budget to spare, you're still bounded by context windows and latency. A 200K token context window sounds huge until your agent is reading your entire `node_modules` directory trying to understand a one-line change.
 
 ## Understanding What Burns Tokens
 
@@ -75,8 +79,8 @@ Use prompt files for repeatable workflows you trigger yourself:
 description: "Scaffold a new REST API endpoint with controller, service, tests, and route registration"
 agent: agent
 tools:
-  - changes
-  - editFiles
+  - search/changes
+  - edit/editFiles
 ---
 
 Create a new API endpoint following our conventions:
@@ -89,7 +93,7 @@ Create a new API endpoint following our conventions:
 
 ### Skills: AI-Selected On-Demand Context
 
-[Agent skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills) are the real token optimization win. A skill is a directory containing a `SKILL.md` file (and optionally scripts or other resources) inside `.github/skills/`. The AI reads the skill's `name` and `description` fields and automatically decides whether to load it based on relevance to the current task.
+[Agent skills](https://docs.github.com/en/copilot/concepts/customizations/agent-skills) are the real token optimization win. A skill is a directory containing a `SKILL.md` file (and optionally scripts or other resources) inside `.github/skills/`. The AI reads the skill's `name` and `description` fields and automatically decides whether to load it based on relevance to the current task.
 
 ```
 .github/skills/database-migration/
@@ -124,9 +128,9 @@ Three-phase approach:
 Run the `validate-migration.sh` script to check for common migration issues.
 ```
 
-The AI sees "Guide for creating safe database migrations" and only loads this skill when you're actually working on a migration. The other 95% of the time, those tokens don't exist in your context.
+The description helps the agent recognize when the skill is relevant. The full migration guide doesn't have to load on every request.
 
-Skills can also be personal (stored in `~/.copilot/skills/`) so they follow you across projects, or installed from shared repositories using `gh skill install`.
+Skills can also be personal (for example, in `~/.copilot/skills/` for Copilot CLI), or installed from a shared repository using [`gh skill install`](https://cli.github.com/manual/gh_skill_install).
 
 ### Moving Content to the Right Layer
 
@@ -444,7 +448,7 @@ Each MCP tool has a name, description, and parameter schema that loads into cont
 
 ### Scope Tools to Tasks
 
-Prompt files and custom agents let you specify exactly which tools are available via the `tools` field. Use this to keep tool context tight:
+Prompt files and custom agents let you specify exactly which tools are available via the `tools` field. VS Code uses `<toolset>/<tool>` names for built-in tools (for example `edit/editFiles`, `execute/runInTerminal`, `search/codebase`) and `<server>/*` for every tool on an MCP server. Older tool-set references are deprecated, so check the [tools reference](https://code.visualstudio.com/docs/agents/reference/tools-reference) if a prompt file stops picking up a tool. Use this to keep tool context tight:
 
 ```markdown
 # .github/prompts/deploy-staging.prompt.md
@@ -452,7 +456,7 @@ Prompt files and custom agents let you specify exactly which tools are available
 description: "Deploy the current branch to staging environment"
 tools:
   - github/*
-  - shell
+  - execute/runInTerminal
 ---
 
 Deploy the current branch to staging using our standard process...
@@ -480,20 +484,22 @@ By limiting available tools per task, you reduce the tool description overhead a
 
 ## Choosing the Right Interaction Mode
 
-Different tasks have wildly different token profiles. Matching the mode to the task is the IDE equivalent of model routing:
+Different tasks have wildly different token profiles. Matching the mode to the task is the IDE equivalent of model routing. VS Code's built-in agents are now **Ask**, **Plan**, and **Agent** (the separate Edit mode is gone), plus any custom agents you define:
 
 | Mode | Token cost | Best for | Avoid for |
 |------|-----------|----------|-----------|
-| **Inline (Tab)** | Lowest | Completing known patterns, boilerplate, single expressions | Complex logic, multi-step implementations |
-| **Chat (ask/edit)** | Medium | Questions, explanations, targeted edits to specific code | Multi-file changes, exploratory refactors |
+| **Inline (Tab) / next edit suggestions** | Lowest (not billed in AI credits) | Completing known patterns, boilerplate, single expressions | Complex logic, multi-step implementations |
+| **Ask** | Medium | Questions, explanations, small targeted changes you apply yourself | Multi-file changes, exploratory refactors |
+| **Plan** | Medium | Scoping a multi-file change and agreeing on an approach before any edits | Trivial fixes |
 | **Agent** | Highest | New features, multi-file refactors, test generation across a module | Simple renames, one-line fixes, things you could type faster |
 
 **Rules of thumb:**
 
-- If you can describe the change in under 10 words, inline or chat
-- If it touches 1-2 files with clear scope, chat or edit mode
-- If it touches 3+ files or requires exploration, agent mode
-- If you're not sure what you want yet, start with chat to explore, then switch to agent for implementation
+- If you can describe the change in under 10 words, inline or Ask
+- If it touches 1-2 files with clear scope, Ask, or Agent with a tightly scoped prompt
+- If it touches 3+ files or requires exploration, Plan first, then Agent
+- If you're not sure what you want yet, start with Ask to explore, then switch to Agent for implementation
+- Model choice multiplies all of this: the same prompt costs more on a frontier model than on a lightweight one, so save the big models for the work that needs them
 
 ## Common Pitfalls
 
@@ -544,3 +550,7 @@ The bottom line:
 - **Less is more.** Shorter instructions, focused tasks, and clean workspaces consistently outperform verbose, sprawling alternatives.
 
 Start with your instruction files. Trim the generic, scope the specific, and notice the difference in your next coding session.
+
+---
+
+*Found a practical way to reduce token usage without sacrificing results? Share it with me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

@@ -2,6 +2,7 @@
 layout: post
 title: "Build Your Own GitHub Copilot Agent: From Zero to Hero"
 date: 2025-11-20 10:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [github, copilot, ai, automation, developer-tools, agents]
 excerpt: "Learn how to create custom GitHub Copilot agents from scratch. This practical guide walks you through everything from understanding the differences between prompts, instructions, and agents to building your first custom agent."
@@ -13,18 +14,22 @@ GitHub Copilot has evolved far beyond simple code completions. With custom agent
 
 In this guide, I'll walk you through everything you need to know to create your own custom GitHub Copilot agent from scratch. No guessing, no half-measures—just a complete, practical walkthrough.
 
-## Understanding Your Options: Prompts vs Instructions vs Chat Modes vs Agents
+## Understanding Your Options: Prompts vs Instructions vs Skills vs Agents
 
 Before diving into agent creation, let's clarify when to use each customization option. Here's a quick reference:
+
+> **Update (November 2026):** The original version of this post used a few front matter fields (`version`, `applyTo`) and tool names (`read_file`, `run_terminal`, ...) that custom agents don't support, so agents built from it silently got the wrong tools. This version follows the [custom agents configuration reference](https://docs.github.com/en/copilot/reference/custom-agents-configuration).
 
 | Feature | What It Is | When to Use It | Scope | Complexity |
 |---------|-----------|----------------|-------|------------|
 | **Prompts** | Direct questions or commands in chat | One-off requests, quick clarifications | Single conversation | Low |
-| **Instructions** | Global or workspace-level rules applied to all Copilot interactions | Setting coding standards, preferences that apply to everything | All conversations in workspace/globally | Low |
-| **Chat Modes** | Pre-configured conversation contexts (e.g., `/explain`, `/fix`) | Switching between different interaction styles | Single conversation session | Medium |
+| **Instructions** | Rules in `.github/copilot-instructions.md`, `AGENTS.md`, or path-specific `*.instructions.md` files | Setting coding standards, preferences that apply to everything (or to matching paths) | All conversations in the repository | Low |
+| **Skills** | A folder with a `SKILL.md` file plus optional scripts and resources | Reusable, task-specific know-how that Copilot loads only when relevant | Loaded on demand | Medium |
 | **Custom Agents** | Specialized AI assistants with specific roles and capabilities | Complex workflows, domain-specific tasks, role-based interactions | Activated per conversation | High |
 
-**The Bottom Line:** Use prompts for quick questions, instructions for universal rules, chat modes for different interaction styles, and agents when you need a specialized assistant with a specific role and deep context.
+**The Bottom Line:** Use prompts for quick questions, instructions for universal rules, skills for repeatable tasks, and agents when you need a specialized assistant with a specific role and deep context.
+
+What about chat modes? Custom agents *are* the old custom chat modes, renamed. If you have `.chatmode.md` files, rename them to `.agent.md` and move them into `.github/agents/` ([VS Code custom agent file reference](https://code.visualstudio.com/docs/agents/reference/custom-agent-file-reference)). Slash commands like `/explain` and `/fix` are a separate thing.
 
 ## What Are Custom Agents?
 
@@ -39,8 +44,8 @@ Think of agents as hiring a specialist consultant for your codebase—except thi
 ## Prerequisites
 
 Before creating your first agent, ensure you have:
-- GitHub Copilot subscription (Individual, Business, or Enterprise)
-- VS Code with the GitHub Copilot extension installed and updated
+- Any GitHub Copilot plan (Free, Student, Pro, Pro+, Max, Business, or Enterprise; see [plans](https://docs.github.com/en/copilot/get-started/plans))
+- An up-to-date VS Code with Copilot set up (select **Use AI Features** from the Copilot icon in the Status Bar), or Copilot CLI, or another [supported IDE](https://docs.github.com/en/copilot/reference/copilot-feature-matrix)
 - A project or repository where you want to use the agent
 - Basic familiarity with Markdown and YAML syntax
 
@@ -48,7 +53,7 @@ Before creating your first agent, ensure you have:
 
 ### Step 1: Create the Agent Directory Structure
 
-Custom agents live in your repository's `.github` directory. Create the following structure:
+Repository-level custom agents live in your repository's `.github/agents` directory. Create the following structure:
 
 ```bash
 mkdir -p .github/agents
@@ -79,30 +84,22 @@ Open the agent file and start with the YAML front matter. This defines your agen
 ---
 name: security-reviewer
 description: Security-focused code reviewer that checks for common vulnerabilities
-version: 1.0.0
-applyTo: 
-  - '**/*.js'
-  - '**/*.ts'
-  - '**/*.py'
-tools:
-  - read_file
-  - search_files
-  - list_directory
+tools: ['read', 'search']
 ---
 ```
 
 **Configuration Breakdown:**
-- `name`: Unique identifier for your agent (lowercase with hyphens)
-- `description`: What your agent does (shown in the agent picker)
-- `version`: Semantic versioning for tracking changes
-- `applyTo`: File patterns where this agent is most relevant (glob patterns)
-- `tools`: Which capabilities the agent can use
+- `name`: Display name for your agent. Optional; defaults to the filename
+- `description`: What your agent does (shown in the agent picker). **Required**
+- `tools`: Which tools the agent can use. Omit it to allow all tools; here we allow read-only access
+
+Other supported properties include `model` (pin a model), `target` (`vscode` or `github-copilot` to limit where it runs), and `disable-model-invocation` / `user-invocable` (control automatic vs. manual selection). There's no `version` or `applyTo` field for agents, and the Agent Customizations editor in VS Code flags fields the target doesn't support.
 
 ### Step 4: Write Your Agent Instructions
 
 After the front matter, add the agent's personality and instructions in Markdown:
 
-```markdown
+````markdown
 # Security Code Reviewer
 
 You are an expert security engineer reviewing code for vulnerabilities. Your goal is to identify security issues and provide actionable remediation guidance.
@@ -151,27 +148,17 @@ You are not a replacement for:
 - Compliance certifications
 
 Focus on common, preventable vulnerabilities during development.
-```
+````
 
 ### Step 5: Complete Agent File Example
 
 Here's the complete `SecurityReviewer.agent.md`:
 
-```markdown
+````markdown
 ---
 name: security-reviewer
 description: Security-focused code reviewer that checks for common vulnerabilities
-version: 1.0.0
-applyTo: 
-  - '**/*.js'
-  - '**/*.ts'
-  - '**/*.py'
-  - '**/*.java'
-  - '**/*.cs'
-tools:
-  - read_file
-  - search_files
-  - list_directory
+tools: ['read', 'search']
 ---
 
 # Security Code Reviewer
@@ -231,7 +218,7 @@ You are not a replacement for:
 - Compliance certifications
 
 Focus on common, preventable vulnerabilities during development.
-```
+````
 
 ## Using Your Custom Agent
 
@@ -239,10 +226,25 @@ Focus on common, preventable vulnerabilities during development.
 
 Once you've created your agent file:
 
-1. **Commit and push** the `.github/agents/` directory to your repository
-2. **Restart VS Code** (or reload the window with `Cmd+Shift+P` → "Reload Window")
-3. **Open Copilot Chat** and look for your agent in the agent picker (the icon next to the chat input)
-4. **Select your agent** to activate it for the conversation
+1. **Save the file.** VS Code picks up agents in `.github/agents/` automatically; no restart needed. (You can also create the file with **Chat: New Custom Agent**, or manage all agents from **Chat: Open Customizations** → **Agents**.)
+2. **Open Copilot Chat** and open the agents dropdown next to the chat input
+3. **Select your agent** to activate it for the conversation
+4. **Commit and push** the file when you're happy with it, so your teammates (and Copilot on GitHub) get it too
+
+### Using It Beyond VS Code
+
+The same file works in other Copilot surfaces:
+- **Copilot CLI**: run `/agent` in an interactive session and pick it, or start with `copilot --agent=security-reviewer` ([docs](https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli/invoke-custom-agents))
+- **Copilot cloud agent**: when you assign an issue to Copilot or start a task from the Agents tab, choose your agent from the dropdown ([docs](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/create-custom-agents))
+- **Other IDEs**: Visual Studio and Eclipse support custom agents; JetBrains and the GitHub Copilot for Xcode extension list them in preview ([feature matrix](https://docs.github.com/en/copilot/reference/copilot-feature-matrix)).
+
+Agent files can live in more than one place:
+
+| Scope | Location |
+|-------|----------|
+| Repository | `.github/agents/*.agent.md` |
+| Personal (VS Code and Copilot CLI) | `~/.copilot/agents/` |
+| Organization or enterprise | `agents/` in the org's `.github` or `.github-private` repository ([setup](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-organization/prepare-for-custom-agents)) |
 
 ### Interacting with Your Agent
 
@@ -259,44 +261,35 @@ The agent will respond according to its instructions, focusing on security conce
 
 ### Available Tools
 
-You can grant agents access to various tools:
+You grant tools with these aliases (case insensitive), which work across VS Code, Copilot CLI, and cloud agent:
 
-| Tool | Purpose | Use Case |
+| Tool alias | Purpose | Use Case |
 |------|---------|----------|
-| `read_file` | Read file contents | Code review, analysis |
-| `write_file` | Modify files | Automated fixes, refactoring |
-| `search_files` | Search across codebase | Finding patterns, similar code |
-| `list_directory` | Browse directory structure | Understanding project layout |
-| `run_terminal` | Execute commands | Running tests, builds |
+| `read` | Read file contents | Code review, analysis |
+| `edit` | Modify files | Automated fixes, refactoring |
+| `search` | Search for files or text in files | Finding patterns, similar code |
+| `execute` (or `shell`) | Run shell commands | Running tests, builds |
+| `web` | Fetch URLs and search the web (not in cloud agent) | Checking docs, advisories |
+| `agent` | Hand a task to another custom agent | Multi-agent workflows |
+| `todo` | Manage a task list (not in cloud agent) | Long, multi-step work |
+| `github/*`, `some-mcp-server/tool` | Tools from MCP servers | Issues, PRs, your own systems |
 
-**Security Note:** Be thoughtful about which tools you enable. An agent with `write_file` and `run_terminal` has significant power.
+Leave out `tools` entirely (or use `["*"]`) to allow everything, and use `tools: []` to allow nothing. Unknown names are ignored rather than rejected, so double-check spelling against the [tool alias reference](https://docs.github.com/en/copilot/reference/custom-agents-configuration#tool-aliases).
 
-### File Pattern Matching
+**Security Note:** Be thoughtful about which tools you enable. An agent with `edit` and `execute` has significant power.
 
-The `applyTo` field uses glob patterns:
+### Scoping an Agent to Certain Files
 
-```yaml
-applyTo:
-  - '**/*.js'           # All JavaScript files
-  - 'src/**/*.ts'       # TypeScript files in src
-  - '**/test/**'        # All files in test directories
-  - '!**/node_modules/**'  # Exclude node_modules
+Agents don't have an `applyTo` field; you pick an agent per conversation or task. If you want rules that kick in automatically for certain paths, put them in a path-specific instructions file, which every agent (including your custom ones) will follow:
+
+```markdown
+---
+applyTo: "src/api/**,src/auth/**"
+---
+Treat all request input as untrusted. Validate it with the shared schemas in src/api/schemas.
 ```
 
-### Scoping Options
-
-You can also scope agents to specific contexts:
-
-```yaml
-applyTo:
-  - '**'               # All files
-  fileTypes:
-    - javascript
-    - typescript
-  directories:
-    - src/api
-    - src/auth
-```
+Save that as `.github/instructions/security.instructions.md`. Within the agent itself, say in plain language which parts of the codebase it should focus on.
 
 ## Advanced Agent Patterns
 
@@ -308,7 +301,7 @@ Create an agent that can switch between roles:
 ---
 name: full-stack-reviewer
 description: Reviews both frontend and backend code with appropriate expertise
-version: 1.0.0
+tools: ['read', 'search']
 ---
 
 # Full-Stack Code Reviewer
@@ -333,15 +326,8 @@ An agent specialized in writing and maintaining docs:
 ```markdown
 ---
 name: documentation-writer
-description: Creates and updates technical documentation
-version: 1.0.0
-applyTo:
-  - '**/*.md'
-  - '**/README.md'
-tools:
-  - read_file
-  - write_file
-  - search_files
+description: Creates and updates technical documentation (README files, API docs, guides)
+tools: ['read', 'edit', 'search']
 ---
 
 # Technical Documentation Specialist
@@ -397,7 +383,7 @@ Tell your agent what it should NOT do:
 
 Show your agent what good output looks like:
 
-```markdown
+````markdown
 ## Example Review
 
 When finding an issue, format like this:
@@ -415,18 +401,21 @@ except DatabaseError as e:
     logger.error(f"Database error: {e}")
     return Response({"error": "Service unavailable"}, status=503)
 ```
-```
+````
 
 ### 4. Version Your Agents
 
-As you refine your agents, increment the version number and document changes:
+Agent files are code, so version them like code. Changes go through pull requests, and Git history is your changelog. There's no `version` property, but you can annotate the file with a YAML comment, and on GitHub.com the `metadata` property holds arbitrary name/value pairs:
 
 ```yaml
-version: 1.2.0
-# Changelog:
+---
+name: security-reviewer
+description: Security-focused code reviewer that checks for common vulnerabilities
+tools: ['read', 'search']
 # 1.2.0 - Added TypeScript support, improved error messages
-# 1.1.0 - Added automated fix suggestions
-# 1.0.0 - Initial release
+metadata:
+  version: "1.2.0"
+---
 ```
 
 ### 5. Test Your Agents
@@ -446,9 +435,8 @@ Before deploying agents to your team:
 ```yaml
 ---
 name: api-doc-generator
-description: Generates OpenAPI/Swagger documentation from code
-applyTo: ['**/routes/**', '**/controllers/**']
-tools: [read_file, write_file, search_files]
+description: Generates OpenAPI/Swagger documentation from the routes and controllers
+tools: ['read', 'edit', 'search']
 ---
 ```
 
@@ -458,8 +446,7 @@ tools: [read_file, write_file, search_files]
 ---
 name: test-writer
 description: Creates unit and integration tests following project conventions
-applyTo: ['**/test/**', '**/*.test.*', '**/*.spec.*']
-tools: [read_file, write_file, search_files]
+tools: ['read', 'edit', 'search', 'execute']
 ---
 ```
 
@@ -468,9 +455,8 @@ tools: [read_file, write_file, search_files]
 ```yaml
 ---
 name: refactor-helper
-description: Identifies code smells and suggests refactoring opportunities
-applyTo: ['src/**']
-tools: [read_file, search_files, list_directory]
+description: Identifies code smells in src/ and suggests refactoring opportunities
+tools: ['read', 'search']
 ---
 ```
 
@@ -480,8 +466,7 @@ tools: [read_file, search_files, list_directory]
 ---
 name: compliance-checker
 description: Ensures code meets regulatory requirements (GDPR, HIPAA, etc.)
-applyTo: ['**']
-tools: [read_file, search_files]
+tools: ['read', 'search']
 ---
 ```
 
@@ -489,16 +474,17 @@ tools: [read_file, search_files]
 
 ### Agent Not Appearing
 
-- **Check file location**: Must be in `.github/agents/`
-- **Check file extension**: Must be `.agent.md`
-- **Restart VS Code**: Agent definitions are loaded at startup
-- **Check YAML syntax**: Invalid front matter will cause loading to fail
+- **Check file location**: `.github/agents/` in the workspace, `~/.copilot/agents/`, or your org's `.github`/`.github-private` repository
+- **Check file extension**: Use `.agent.md`
+- **Check the description**: `description` is required
+- **Check YAML syntax**: Invalid front matter will cause loading to fail. **Chat: Open Customizations** → **Agents** shows each agent's source and flags unsupported fields
+- **Org agents in VS Code**: Make sure `github.copilot.chat.organizationCustomAgents.enabled` isn't set to `false`
 
 ### Agent Not Behaving as Expected
 
 - **Review instructions**: Be more specific about desired behavior
 - **Check tool permissions**: Agent might need additional tools
-- **Test file patterns**: Ensure `applyTo` matches your files
+- **Check tool names**: Unknown tool names are silently ignored, so a typo means a missing tool
 - **Simplify instructions**: Start with core functionality, add complexity gradually
 
 ### Agent Responses Too Generic
@@ -513,15 +499,15 @@ tools: [read_file, search_files]
 ### Tool Permissions
 
 Be cautious with these tool combinations:
-- `write_file` + `run_terminal`: Can modify and execute code
-- `search_files` + broad `applyTo`: Can access sensitive data
-- `run_terminal`: Can execute arbitrary commands
+- `edit` + `execute`: Can modify and execute code
+- `execute`: Can run arbitrary commands
+- MCP server tools (`github/*`, your own servers): Can reach systems outside the repository
 
 ### Sensitive Information
 
 Agents have access to:
 - Code in your repository
-- Files matching `applyTo` patterns
+- Whatever its tools can reach (shell commands can reach beyond the repository)
 - Previous conversation context
 - Any tools you grant them
 
@@ -532,7 +518,7 @@ Agents have access to:
 
 ### Access Control
 
-Consider creating different agents for:
+Content exclusion settings still apply to agents, but they're a guardrail rather than a security boundary ([content exclusion](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/content-exclusion)). Consider creating different agents for:
 - **Junior developers**: Restricted tools, more guidance
 - **Senior developers**: Full tool access, advanced features
 - **External contributors**: Limited file access, focused scope
@@ -546,8 +532,8 @@ You now have everything you need to create custom GitHub Copilot agents. Here's 
 - [ ] Create `.github/agents/` directory in your repository
 - [ ] Write your first agent file with YAML front matter and instructions
 - [ ] Define agent role, responsibilities, and communication style
-- [ ] Set appropriate tool permissions and file patterns
-- [ ] Commit, push, and restart VS Code
+- [ ] Set appropriate tool permissions
+- [ ] Select it from the agents dropdown, then commit and push to share it
 - [ ] Test your agent with real scenarios
 - [ ] Iterate and refine based on results
 
@@ -563,13 +549,13 @@ You now have everything you need to create custom GitHub Copilot agents. Here's 
 ### Next Steps
 
 - Create an agent tailored to your team's specific needs
-- Share agents across your organization via shared repositories
+- Share agents across your organization via your org's `.github` or `.github-private` repository
 - Combine agents with GitHub Copilot instructions for maximum impact
 - Monitor agent usage and gather team feedback
-- Explore the [GitHub Copilot documentation](https://docs.github.com/en/copilot) for advanced features
+- Explore the [custom agents documentation](https://docs.github.com/en/copilot/concepts/customizations/custom-agents) for advanced features like MCP servers in agent profiles
 
 Now go build something awesome. Your custom AI coding assistant awaits! 🚀
 
 ---
 
-*Have questions or want to share your custom agents? Find me on [GitHub](https://github.com/jmassardo) or check out more DevOps and automation content on [my blog](https://www.dxrf.com/blog).*
+*Have questions or want to share your custom agents? Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social). Check out more DevOps and automation content on [my blog](https://www.dxrf.com/blog).*

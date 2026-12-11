@@ -275,6 +275,6 @@ In **[Part 4: Scaling for the Enterprise](/blog/2026/03/10/measuring-genai-effec
 
 Full source code: [**jmassardo/copilot-metrics-dashboard**](https://github.com/jmassardo/copilot-metrics-dashboard)
 
-## Closing
+---
 
 *Building an alerting system for your dev metrics? I'd love to hear what thresholds work for your team. Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

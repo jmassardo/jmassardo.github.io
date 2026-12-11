@@ -2,6 +2,7 @@
 layout: post
 title: "GitHub Copilot for Every Role: Use Cases Beyond Software Development"
 date: 2026-01-28 10:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [github, copilot, ai, productivity, business, data-science, product-management]
 excerpt: "GitHub Copilot isn't just for developers. Here's how business analysts, data scientists, product managers, and other roles can leverage AI-assisted tooling to accelerate their work."
@@ -379,7 +380,7 @@ Most of these use cases don't require VS Code or a traditional IDE. Options incl
 
 - **GitHub.com Copilot Chat**: Available directly on GitHub for quick queries
 - **GitHub Mobile**: Copilot in your pocket for on-the-go assistance
-- **Microsoft 365 Copilot**: If your org has it, similar capabilities in Word, Excel, and Outlook
+- **GitHub Copilot app**: [Working with Word, Excel, and PowerPoint files](https://github.blog/changelog/2026-12-09-create-and-edit-word-excel-and-powerpoint-files-in-the-github-copilot-app/) is in public preview. Sign in with a Microsoft account to connect; asking Copilot to create or directly edit a file requires a separate Microsoft 365 Copilot license. Microsoft 365 permissions still govern file access, and the preview is off by default for Copilot Business and Enterprise.
 - **Copilot CLI**: Command-line access for power users
 
 The key is starting somewhere. Pick one tedious, repetitive task from your week. Try it with Copilot. Iterate.

@@ -2,6 +2,7 @@
 layout: post
 title: "A Day in the Life of an AI-Powered Developer: Beyond the Hype"
 date: 2025-09-11 10:00:00 -0500
+last_updated: 2026-11-25
 category: Blog
 tags: [github, copilot, ai, development, workflow, productivity, testing, security]
 excerpt: "Skip the PowerPoints and marketing fluff. Here's what actually happens when a developer uses AI tools for real work - from fixing bugs to handling security alerts, complete with the good, the bad, and the occasionally terrifying moments."
@@ -130,7 +131,7 @@ interface CartContextType {
 
 **Traditional Approach**: Procrastinate, then eventually write some basic happy-path tests that barely improve coverage.
 
-**AI-Powered Approach**: Assign the task to an AI agent and actually get comprehensive test coverage.
+**AI-Powered Approach**: Assign the issue to Copilot cloud agent (formerly Copilot coding agent), which works in the background and opens a pull request with the new tests for you to review. You can [assign an issue to Copilot](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/start-copilot-sessions) right from the issue's Assignees menu, or run `gh agent-task create` from your terminal.
 
 ```javascript
 // Generated test suite for CartContext
@@ -174,11 +175,11 @@ AI code review finds:
 
 ## Afternoon Crisis: Security Alert (AI as Your Security Consultant)
 
-**The Scenario**: GitHub Advanced Security just flagged a CodeQL alert in your codebase. The security team is asking questions, and you need to fix it quickly without breaking anything.
+**The Scenario**: Code scanning (part of GitHub Code Security, which used to ship inside the GitHub Advanced Security bundle) just flagged a CodeQL alert in your codebase. The security team is asking questions, and you need to fix it quickly without breaking anything.
 
 **Traditional Approach**: Google the vulnerability, read through Stack Overflow answers, try to understand the security implications, implement a fix, hope you got it right.
 
-**AI-Powered Approach**: Use GitHub's Copilot Autofix feature to generate a security-aware fix.
+**AI-Powered Approach**: Use [Copilot Autofix](https://docs.github.com/en/code-security/concepts/code-scanning/autofix-for-code-scanning) to generate a security-aware fix. It's available on public repositories and on private repositories with GitHub Code Security.
 
 The alert shows:
 ```javascript
@@ -303,11 +304,11 @@ The future of development isn't about humans versus AI – it's about humans wit
 ---
 
 **Additional Resources:**
-- [GitHub Copilot Best Practices](https://docs.github.com/en/copilot/using-github-copilot/best-practices-for-using-github-copilot)
-- [AI-Assisted Code Review Guidelines](https://github.blog/2023-08-25-how-to-use-github-copilot-in-your-ide-tips-tricks-and-best-practices/)
-- [Security Considerations for AI-Generated Code](https://owasp.org/www-project-ai-security-and-privacy-guide/)
+- [GitHub Copilot Best Practices](https://docs.github.com/en/copilot/get-started/best-practices)
+- [AI-Assisted Code Review Guidelines](https://github.blog/developer-skills/github/how-to-use-github-copilot-in-your-ide-tips-tricks-and-best-practices/)
+- [Security Considerations for AI-Generated Code (OWASP AI Exchange)](https://owaspai.org/)
 - [Testing Strategies for AI-Augmented Development](https://martinfowler.com/articles/2023-chatgpt-xu-hao.html)
 
 ---
 
-*Want to chat about AI-assisted development workflows? Find me on [GitHub](https://github.com/jmassardo) or [LinkedIn](https://www.linkedin.com/in/jenna-massardo/).*
+*Want to chat about AI-assisted development workflows? Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

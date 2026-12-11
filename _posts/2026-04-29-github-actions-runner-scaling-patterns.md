@@ -5,6 +5,7 @@ date: 2026-04-29 10:00:00 -0500
 category: Blog
 tags: [github, actions, runners, kubernetes, arc, scaling, devops]
 excerpt: "Scaling GitHub Actions runners requires different architectural patterns depending on whether you're using GitHub-hosted runners or Actions Runner Controller. Here's why the approaches are essentially opposite—and how to get each one right."
+last_updated: 2026-12-11
 ---
 
 ## Introduction
@@ -31,7 +32,7 @@ GitHub manages the infrastructure. You define runner configurations, set concurr
 
 ### Actions Runner Controller (ARC)
 
-You manage the infrastructure. ARC runs on your Kubernetes clusters and provisions runner pods on demand. You control everything: cluster sizing, node pools, pod specs, and autoscaling behavior. See the [ARC quickstart](https://docs.github.com/en/enterprise-cloud@latest/actions/hosting-your-own-runners/managing-self-hosted-runners-with-actions-runner-controller/quickstart-for-actions-runner-controller) to get up and running.
+You manage the infrastructure. ARC runs on your Kubernetes clusters and provisions runner pods on demand. You control everything: cluster sizing, node pools, pod specs, and autoscaling behavior. See the [ARC quickstart](https://docs.github.com/en/actions/tutorials/use-actions-runner-controller/get-started) to get up and running. Use the current `gha-runner-scale-set-controller` and `gha-runner-scale-set` charts. The older community-maintained "legacy" ARC modes (`RunnerDeployment` with `HorizontalRunnerAutoscaler`) are not what this post describes and aren't supported by GitHub.
 
 **Scaling model**: You scale by deploying more clusters or increasing node capacity. ARC handles pod lifecycle within each cluster.
 
@@ -63,13 +64,15 @@ jobs:
     runs-on:
       group: production-linux-runners
 
-# Also good: Target group with labels
+# Also good: Target group plus a runner label
 jobs:
   build:
     runs-on:
       group: production-linux-runners
-      labels: [ubuntu-latest, 4-core]
+      labels: ubuntu-24.04-4core
 ```
+
+When you combine `group` and `labels`, a runner must satisfy both. Larger runners are automatically assigned a workflow label that matches the **runner name** you chose when creating it (here, a runner named `ubuntu-24.04-4core`). Generic labels like `ubuntu-latest` or `4-core` won't match a larger runner, and the job will sit in the queue. See [Running jobs on larger runners](https://docs.github.com/en/actions/how-tos/manage-runners/larger-runners/use-larger-runners).
 
 Why runner groups instead of runner names?
 
@@ -90,7 +93,7 @@ Enterprise Runner Groups
 └── production-deploy (restricted repos, deployment access)
 ```
 
-Each group can contain multiple runners with the same or different configurations. The group is your unit of access control; the runners are your unit of capacity.
+Each group can contain multiple runners with the same or different configurations. The group is your unit of access control; the runners are your unit of capacity. Groups are flat: a group contains runners (or ARC scale sets), not other groups, and each runner belongs to exactly one group. Enterprise-level groups are shared down to selected organizations, but there's no parent/child group hierarchy to target.
 
 ### Scaling GitHub-Hosted Runners
 
@@ -179,28 +182,45 @@ template:
             memory: "4Gi"
 ```
 
-Deploy each with Helm:
+The `values.yaml` excerpts above omit authentication. In practice you'll also set `githubConfigSecret` to a Kubernetes secret holding GitHub App credentials (preferred over a PAT). See [Authenticating ARC to the GitHub API](https://docs.github.com/en/actions/how-tos/manage-runners/use-actions-runner-controller/authenticate-to-the-api).
+
+Deploy each with Helm. Install the controller first in every cluster, and pin both charts to the same version so the controller and scale set CRDs match (`0.15.1` was current at the time of this update; check the [ARC releases](https://github.com/actions/actions-runner-controller/releases) before you install):
 
 ```bash
-# Cluster A
+ARC_VERSION="0.15.1"
+
+# Run in each cluster: the controller
+helm install arc \
+  --namespace arc-systems \
+  --create-namespace \
+  --version "${ARC_VERSION}" \
+  oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set-controller
+
+# Cluster A: the scale set
 helm install arc-linux-runners \
   --namespace arc-runners \
+  --create-namespace \
+  --version "${ARC_VERSION}" \
   --values values-east.yaml \
   oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set
 
-# Cluster B
+# Cluster B: the scale set
 helm install arc-linux-runners \
   --namespace arc-runners \
+  --create-namespace \
+  --version "${ARC_VERSION}" \
   --values values-west.yaml \
   oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set
 ```
 
+The examples use `ghcr.io/actions/actions-runner:latest` for brevity. In production, pin the runner image to a specific version (or digest) and roll it forward deliberately, since self-hosted runners that fall too far behind the current runner release stop receiving jobs.
+
 ### How It Works: Job Distribution
 
-When both scale sets are online, jobs assigned to either runner group will be distributed arbitrarily (assignment race). You cannot configure the job assignment algorithm—GitHub handles this. If one cluster goes down, the scale set in the other cluster continues acquiring jobs without any intervention.
+When both scale sets match a job's `runs-on` selector and have access to the repository, either can pick up the job. GitHub handles assignment; don't count on even distribution or geographic affinity. If a cluster goes down, the other scale set can still accept queued jobs that match it. Jobs pinned to the unavailable group can't use the other cluster, and a job already running on the failed cluster isn't migrated.
 
 This gives you:
-- **High availability**: Cluster failure doesn't stop your pipelines
+- **Resilience**: Shared targets leave an eligible scale set for new work during a cluster outage
 - **Geographic distribution**: Run jobs closer to your resources
 - **Capacity headroom**: Scale by adding clusters, not reconfiguring workflows
 
@@ -215,8 +235,9 @@ jobs:
   build:
     runs-on:
       group: arc-cluster-east
-      labels: [self-hosted, linux, x64]
 ```
+
+ARC scale sets don't get the classic `self-hosted`, `linux`, `x64` labels automatically, so don't add them to `runs-on` unless you've configured them yourself (see Option C).
 
 **Option B: Target the scale set name directly**
 
@@ -228,18 +249,27 @@ jobs:
     runs-on: arc-linux-runners
 ```
 
-Jobs will be picked up by whichever cluster has capacity first.
+Either eligible scale set can pick up these jobs; GitHub doesn't promise a first-capacity routing order.
 
-**Option C: Create a parent runner group**
+**Option C: Target shared labels with `runnerScaleSetLabels`**
 
-Create a runner group at the enterprise level that includes both regional groups, then target that:
+Runner groups can't be nested, so there's no "parent group" that spans both regions. With [ARC 0.14.0 or later](https://docs.github.com/en/actions/concepts/runners/runner-scale-sets), give both scale sets the same labels in their Helm values and target those labels. This lets you route by capability (GPU, private network) rather than by scale set name:
+
+```yaml
+# Add to both values-east.yaml and values-west.yaml
+runnerScaleSetLabels:
+  - linux
+  - x64
+  - private-network
+```
 
 ```yaml
 jobs:
   build:
-    runs-on:
-      group: arc-all-regions
+    runs-on: [linux, x64, private-network]
 ```
+
+As with Option B, both runner groups must grant access to the repositories that use these labels. See [Using ARC runners in a workflow](https://docs.github.com/en/actions/how-tos/manage-runners/use-actions-runner-controller/use-arc-in-a-workflow).
 
 ### Scaling ARC
 
@@ -248,7 +278,7 @@ To scale capacity:
 1. **Adjust `maxRunners`/`minRunners`** in your Helm values - see [Setting the maximum and minimum number of runners](https://docs.github.com/en/enterprise-cloud@latest/actions/how-tos/manage-runners/use-actions-runner-controller/deploy-runner-scale-sets#setting-the-maximum-and-minimum-number-of-runners)
 2. **Scale Kubernetes nodes** in existing clusters
 3. **Deploy additional clusters** with the same scale set name (different runner group) - see [High availability and automatic failover](https://docs.github.com/en/enterprise-cloud@latest/actions/how-tos/manage-runners/use-actions-runner-controller/deploy-runner-scale-sets#high-availability-and-automatic-failover)
-4. **Add runner groups to the same parent group** for unified workflow targeting
+4. **Grant every regional runner group access to the same orgs/repos**, and target the shared scale set name or shared `runnerScaleSetLabels` for unified workflow targeting
 
 The scaling lever is on the infrastructure side (clusters), not the workflow side.
 
@@ -271,7 +301,7 @@ The scaling lever is on the infrastructure side (clusters), not the workflow sid
 
 **GitHub-hosted**: Think of runner groups as pools. You fill pools with runners. Workflows draw from pools.
 
-**ARC**: Think of clusters as capacity zones. You name zones consistently. Runner groups aggregate zones. Workflows target groups.
+**ARC**: Think of clusters as capacity zones. You name zones consistently, and each zone lives in its own runner group. Workflows target the shared name (or shared labels) to span zones, or a single group to pin to one zone.
 
 ---
 
@@ -351,6 +381,8 @@ Use GitHub-hosted for general compute and ARC for specialized workloads requirin
 - Specific compliance requirements
 - Cost optimization at scale
 
+On cost, check current numbers rather than old assumptions. GitHub cut GitHub-hosted runner prices by up to 39% on January 1, 2026, and the separately announced $0.002 per-minute platform charge for self-hosted runners was [postponed](https://github.com/resources/insights/2026-pricing-changes-for-github-actions). Today self-hosted runner usage, including ARC, [is still free](https://docs.github.com/en/billing/concepts/product-billing/github-actions) from a GitHub billing perspective, so your ARC cost is your Kubernetes bill plus the people who run it. Compare that against current hosted and larger-runner rates before deciding.
+
 As a best practice from the [ARC documentation](https://docs.github.com/en/enterprise-cloud@latest/actions/how-tos/manage-runners/use-actions-runner-controller/deploy-runner-scale-sets#using-arc-across-organizations): create a unique namespace for each organization, or even each runner scale set, to maximize isolation and security.
 
 ---
@@ -358,9 +390,13 @@ As a best practice from the [ARC documentation](https://docs.github.com/en/enter
 ## Takeaways
 
 - **GitHub-hosted**: Create runners, organize into groups, target groups from workflows. Scale by adding runners or increasing concurrency.
-- **ARC**: Create clusters with consistent scale set names, assign to different runner groups, target groups from workflows. Scale by adding clusters.
+- **ARC**: Create clusters with consistent scale set names, assign to different runner groups, target the shared scale set name (or shared labels) from workflows. Scale by adding clusters.
 - **Both patterns**: Runner groups are your access control and routing layer. Use them consistently.
 - **Key insight**: ARC scale set names must be unique *within a runner group*, not globally. This enables the multi-cluster HA pattern.
 - **Avoid**: Coupling workflows to specific runner names or infrastructure details. Let groups abstract the underlying capacity.
 
 The patterns are opposite because the scaling models are opposite. GitHub-hosted scales within a managed platform; ARC scales across your managed clusters. Once you internalize this difference, the best practices make sense.
+
+---
+
+*Questions about runner scaling or managing ARC across clusters? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

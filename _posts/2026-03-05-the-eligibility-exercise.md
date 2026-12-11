@@ -199,6 +199,6 @@ Here's what to remember:
 
 Stop guessing whether you're ready. Do the exercise. The answer will be right there in front of you.
 
-## Closing
+---
 
 *Have questions or want to share your eligibility exercise experience? Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

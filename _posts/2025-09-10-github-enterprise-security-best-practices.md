@@ -2,6 +2,7 @@
 layout: post
 title: "Locking Down GitHub Enterprise: A Security-First Approach That Actually Works"
 date: 2025-09-10 16:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [github, enterprise, security, identity-management, devops, best-practices, compliance]
 excerpt: "A comprehensive, battle-tested guide to securing GitHub Enterprise that you can actually implement without breaking everything. From EMU to custom roles, here's how to build a fortress around your code without turning your developers into security theater performers."
@@ -134,10 +135,12 @@ GitHub's fine-grained PATs are the modern replacement for classic tokens, and th
 - **Organization approval workflow**: Admins can require approval before tokens become active
 - **Better audit trail**: Token usage is logged with specific resource access
 
-**Classic PATs should be**:
+**For routine repository automation, classic PATs should be**:
 - Banned outright if possible (enforce via organization settings)
 - Treated as legacy credentials with an active migration plan
 - Never used for new integrations or automation
+
+Document exceptions where the product requires a classic PAT. For example, [Enterprise Managed Users provisioning setup](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/understanding-iam-for-enterprises/getting-started-with-enterprise-managed-users) calls for a setup-user token with `scim:enterprise` and no expiration. Govern and rotate that credential separately from routine automation tokens.
 
 ### Enforce Maximum Token Lifetimes
 
@@ -148,8 +151,10 @@ A PAT with no expiration is a credential that will outlive the employee who crea
 - **Standard automation**: 30-90 days
 - **Long-running integrations**: 1 year maximum (and reconsider whether a GitHub App would be better)
 
+These policies are set in the UI at **Organization Settings → Personal access tokens → Settings** (see [Setting a personal access token policy for your organization](https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/setting-a-personal-access-token-policy-for-your-organization)). The block below is illustrative pseudo-config that summarizes the target state, not a file GitHub reads:
+
 ```yaml
-# Organization-level PAT policy
+# Illustrative only: target PAT policy for an organization
 personal_access_tokens:
   fine_grained:
     enabled: true
@@ -239,35 +244,48 @@ One important caveat up front: the [`personal_access_token`](https://docs.github
 
 ### Repository Rulesets: Your First Line of Defense
 
-Rulesets are like having a bouncer who actually checks IDs at the door. They enforce your policies automatically so you don't have to rely on developers remembering to do the right thing. Learn more about [managing repositories at scale](https://wellarchitected.github.com/library/governance/recommendations/managing-repositories-at-scale/) in the GitHub Well-Architected framework.
+Rulesets are like having a bouncer who actually checks IDs at the door. They enforce your policies automatically so you don't have to rely on developers remembering to do the right thing. Learn more about [managing repositories at scale](https://learn.github.com/well-architected/library/governance/recommendations/managing-repositories-at-scale/) in the GitHub Well-Architected framework.
 
 **Essential ruleset configurations**:
 
-```yaml
-# Example branch protection ruleset
-name: "Main Branch Protection"
-target: "branch"
-enforcement: "active"
-conditions:
-  ref_name:
-    include: ["refs/heads/main", "refs/heads/master"]
-rules:
-  - type: "required_status_checks"
-    parameters:
-      strict_required_status_checks_policy: true
-      required_status_checks:
-        - "ci/build"
-        - "security/scan"
-        - "compliance/check"
-  - type: "required_pull_request_reviews"
-    parameters:
-      required_approving_review_count: 2
-      dismiss_stale_reviews: true
-      require_code_owner_reviews: true
-  - type: "restrict_pushes"
-    parameters:
-      restrict_pushes: true
+Here's a ruleset in the JSON format the [rulesets REST API](https://docs.github.com/en/rest/repos/rules) accepts (the same shape you get from **Export ruleset** in the UI). Save it as `main-protection.json`:
+
+```json
+{
+  "name": "Main Branch Protection",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] }
+  },
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "required_status_checks": [
+          { "context": "ci/build" },
+          { "context": "security/scan" }
+        ]
+      }
+    },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 2,
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": true,
+        "require_last_push_approval": true,
+        "required_review_thread_resolution": true
+      }
+    }
+  ]
+}
 ```
+
+Apply it to a repository with `gh api --method POST repos/OWNER/REPO/rulesets --input main-protection.json`. For an organization-wide ruleset, POST to `orgs/ORG/rulesets` and add a `repository_name` condition to pick which repositories it targets. Swap the status check names for the ones your CI actually reports.
 
 **Additional ruleset best practices**:
 - Require signed commits for sensitive repositories
@@ -277,7 +295,7 @@ rules:
 
 ### Security Configurations: Defense in Depth
 
-Security configurations let you set organization-wide defaults that actually stick. Think of them as your security policy enforcement mechanism. For comprehensive security controls, refer to the [GitHub Well-Architected Application Security pillar](https://wellarchitected.github.com/library/application-security/).
+Security configurations let you set organization-wide defaults that actually stick. Think of them as your security policy enforcement mechanism. For comprehensive security controls, refer to the [GitHub Well-Architected Application Security pillar](https://learn.github.com/well-architected/library/application-security/).
 
 **Key configurations to implement**:
 
@@ -296,23 +314,24 @@ Security configurations let you set organization-wide defaults that actually sti
    - Enable dependency graph for all repositories
    - Configure SBOM generation for releases
 
-```yaml
-# Example security configuration
-security_and_analysis:
-  dependency_graph:
-    status: "enabled"
-  dependabot_alerts:
-    status: "enabled"
-  dependabot_security_updates:
-    status: "enabled"
-  secret_scanning:
-    status: "enabled"
-  secret_scanning_push_protection:
-    status: "enabled"
-  code_scanning_default_setup:
-    status: "enabled"
-    languages: ["javascript", "python", "java", "go"]
+You can create an organization security configuration through the UI (**Organization Settings → Advanced Security → Configurations**) or with the [code security configurations REST API](https://docs.github.com/en/rest/code-security/configurations):
+
+```bash
+gh api --method POST orgs/YOUR-ORG/code-security/configurations \
+  -f name="Baseline security" \
+  -f description="Default security features for all repositories" \
+  -f code_security=enabled \
+  -f secret_protection=enabled \
+  -f dependency_graph=enabled \
+  -f dependabot_alerts=enabled \
+  -f dependabot_security_updates=enabled \
+  -f secret_scanning=enabled \
+  -f secret_scanning_push_protection=enabled \
+  -f code_scanning_default_setup=enabled \
+  -f enforcement=enforced
 ```
+
+CodeQL default setup detects languages on its own, so there's no language list to maintain. Once the configuration exists, attach it to repositories (or set it as the default for new repositories) from the same settings page or the `.../attach` and `.../defaults` endpoints. Remember that `code_security` and `secret_protection` require the corresponding GitHub Code Security and GitHub Secret Protection licenses on private and internal repositories.
 
 ### Automation Tools: Configuration as Code
 
@@ -606,6 +625,14 @@ Here are some additional areas I typically discuss with customers, but I know th
 - Disaster recovery testing procedures
 - Cross-region replication considerations
 
+### GitHub Copilot Governance
+If your developers use Copilot (and they do, whether you've bought it or not), it belongs in your security review:
+- Set Copilot, model, and agent policies at the enterprise or organization level ([Copilot policies](https://docs.github.com/en/copilot/concepts/enterprise/policies))
+- Configure [content exclusion](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/content-exclusion) for sensitive paths, and remember it's a guardrail, not a filesystem security boundary
+- Control which MCP servers can run with the **MCP servers in Copilot** policy and an allowlist ([MCP server usage in your company](https://docs.github.com/en/copilot/concepts/enterprise/mcp-management))
+- Set [budgets](https://docs.github.com/en/copilot/concepts/billing-and-usage/organizations-and-enterprises/budgets) for AI credit usage so an enthusiastic agent doesn't become a finance incident
+- Review Copilot activity in the [audit log](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/review-audit-logs), including [agentic audit log events](https://docs.github.com/en/copilot/reference/enterprise-administrators/agentic-audit-log-events)
+
 ### Third-Party Integrations
 - Security review process for GitHub Apps
 - OAuth application management
@@ -663,9 +690,9 @@ Let's make this the definitive guide to GitHub Enterprise security that actually
 ---
 
 **Additional Resources:**
-- [GitHub Well-Architected Framework](https://wellarchitected.github.com/) - Comprehensive guidance on security, governance, and operational excellence
-- [GitHub Enterprise Security Best Practices](https://docs.github.com/en/enterprise-cloud@latest/admin/overview/best-practices-for-enterprises)
-- [Enterprise Managed Users Documentation](https://docs.github.com/en/enterprise-cloud@latest/admin/identity-and-access-management/using-enterprise-managed-users-for-iam/about-enterprise-managed-users)
+- [GitHub Well-Architected Framework](https://learn.github.com/well-architected/) - Comprehensive guidance on security, governance, and operational excellence
+- [GitHub Enterprise security and compliance](https://docs.github.com/en/enterprise-cloud@latest/admin/concepts/security-and-compliance)
+- [Enterprise Managed Users](https://docs.github.com/en/enterprise-cloud@latest/admin/concepts/identity-and-access-management/enterprise-managed-users)
 - [Repository Rulesets Documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
 - [GitHub Code Security and Secret Protection](https://docs.github.com/en/get-started/learning-about-github/about-github-advanced-security) (formerly bundled as GitHub Advanced Security)
 - [Audit Log Streaming Documentation](https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/streaming-the-audit-log-for-your-enterprise)

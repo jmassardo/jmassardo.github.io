@@ -10,6 +10,12 @@ layout: default
     <a href="{{ site.baseurl }}{{ site.tag_page }}#{{ tag | slugify }}" class="post-tag">{{ tag }}</a>
   {% endfor %}
   {% endif %}
+  {% assign post_year = page.date | date: "%Y" | plus: 0 %}
+  {% if post_year < 2025 %}
+  <p class="post-archive"><strong>Archived post:</strong> This post is no longer updated. The information may be outdated and may not reflect current product capabilities.</p>
+  {% elsif page.last_updated %}
+  <p class="post-update"><strong>Updated {{ page.last_updated | date: "%B %-d, %Y" }}</strong> to reflect current product capabilities.</p>
+  {% endif %}
   <article>
     {{ content }}
   </article>

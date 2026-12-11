@@ -2,6 +2,7 @@
 layout: post
 title: "Detecting Bad Actors: Key GitHub Audit Log Events Security Teams Should Monitor"
 date: 2026-02-10 10:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [github, security, audit-log, siem, threat-detection, enterprise, emu]
 excerpt: "Your GitHub audit log stream is a goldmine for detecting malicious activity. Learn which events are the strongest indicators of compromise and how to build effective detection rules around them."
@@ -10,6 +11,8 @@ excerpt: "Your GitHub audit log stream is a goldmine for detecting malicious act
 Your GitHub Enterprise audit log isn't just a compliance checkbox. It's one of the most valuable data sources for detecting insider threats, compromised accounts, and data exfiltration attempts. The challenge? GitHub generates *a lot* of events, and not all of them are equally useful for security monitoring.
 
 After years of helping organizations secure their GitHub environments, I've identified the events that consistently surface malicious behavior. This post focuses on **what to look for** rather than the specifics of how to configure your particular SIEM. The goal is to help you build detection logic that actually catches bad actors, not just generate alert noise.
+
+> **Updated November 2026:** Several event names in the original version of this post didn't match what GitHub actually emits, which means detection rules built on them would never fire. I've corrected them against the [audit log events for your enterprise](https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/audit-log-events-for-your-enterprise) and [audit log events for your organization](https://docs.github.com/en/enterprise-cloud@latest/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/audit-log-events-for-your-organization) references: deploy keys (`public_key.create`), fine-grained PATs (`personal_access_token.*`), push protection, Codespaces, Actions cache, ruleset bypass actors, secret scanning, and recovery codes. I also added the `api.request` event. If you copied rules from the earlier version, re-check them.
 
 ## The Philosophy: Baseline, Then Detect Anomalies
 
@@ -53,7 +56,9 @@ People forget about this one. You don't need `git clone` to steal code. The "Dow
 
 ### API-Based Content Access
 
-You don't need git at all to exfiltrate code. The REST API's `/repos/{owner}/{repo}/contents/` endpoint returns file contents directly, and GraphQL can query repository data in bulk. These API calls are emitted to the audit log stream.
+You don't need git at all to exfiltrate code. The REST API's `/repos/{owner}/{repo}/contents/` endpoint returns file contents directly, and GraphQL can query repository data in bulk.
+
+API calls show up as the `api.request` event, but only if you opt in. Enable it under your enterprise's **Settings** > **Audit log** > **Settings** > **API Requests** > **Enable API Request Events**. Two catches: `api.request` is only available via [audit log streaming](https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/streaming-the-audit-log-for-your-enterprise#enabling-audit-log-streaming-of-api-requests) (not the UI or REST search), and GitHub limits it to "security relevant endpoints," so confirm the endpoints you care about actually appear in your stream before you build rules around them.
 
 **What to monitor:**
 
@@ -62,7 +67,7 @@ You don't need git at all to exfiltrate code. The REST API's `/repos/{owner}/{re
 - Programmatic access patterns (rapid sequential requests, unusual user agents)
 - Content API calls from tokens that were recently created
 
-**Detection approach:** Correlate API events with the `programmatic_access_type` field to identify which authentication method was used. A spike in API activity from a newly-created PAT accessing repos the user has never cloned is worth investigating.
+**Detection approach:** Correlate `api.request` events with the `programmatic_access_type` field to identify which authentication method was used. A spike in API activity from a newly-created PAT accessing repos the user has never cloned is worth investigating.
 
 ## Authentication and Access Events
 
@@ -105,13 +110,15 @@ SSH key additions are high-value targets.
 - Multiple keys added in a short timeframe
 - Keys added for users who typically use HTTPS authentication
 
-### `deploy_key.create` - Repository Deploy Keys
+### Repository Deploy Keys (also `public_key.*`)
 
 Deploy keys are often overlooked because they're scoped to individual repositories rather than user accounts. That's exactly what makes them attractive for persistence.
 
+There is no separate `deploy_key.*` event. GitHub logs deploy key changes under the same action as SSH keys: `public_key.create` fires when "an SSH key was added to a user account or a deploy key was added to a repository." Use the event's `repo` field to tell deploy keys apart from user SSH keys.
+
 **Key events:**
-- `deploy_key.create` - New deploy key added
-- `deploy_key.delete` - Deploy key removed
+- `public_key.create` (with a `repo` value) - New deploy key added
+- `public_key.delete` (with a `repo` value) - Deploy key removed
 
 **What to monitor:**
 
@@ -122,29 +129,29 @@ Deploy keys are often overlooked because they're scoped to individual repositori
 
 **Why this matters:** Deploy keys survive user deprovisioning. If an attacker (or departing employee) adds a deploy key to a sensitive repo, that access persists even after their account is removed. Unlike SSH keys, deploy keys are easy to miss during offboarding because they're attached to repos, not users.
 
-### `personal_access_token` Events
+### Personal Access Token Events
 
-PAT creation and usage patterns can reveal compromise.
+PAT creation and usage patterns can reveal compromise. One thing that trips people up: the `personal_access_token.*` events are about **fine-grained** PATs getting access to organization resources. The org and enterprise audit logs don't record a user creating a classic PAT.
 
-**Key events:**
-- `personal_access_token.access_granted` - New token authorized
-- `personal_access_token.access_revoked` - Could indicate cleanup after an attack
+**Fine-grained PAT events:**
+- `personal_access_token.request_created` - A fine-grained token was created to access org resources and is waiting for approval
+- `personal_access_token.access_granted` - A fine-grained token was granted access to resources
+- `personal_access_token.request_denied` / `personal_access_token.request_cancelled` - Request didn't go through
+- `personal_access_token.access_revoked` - Access revoked (could also indicate cleanup after an attack)
+
+**Classic PATs and other credentials:**
+- `org_credential_authorization.grant` - A member authorized a credential (classic PAT or SSH key) for use with SAML or OIDC SSO. If your org enforces SSO, this is your best signal that a classic PAT is about to touch org resources.
+- `org_credential_authorization.revoke` / `org_credential_authorization.deauthorize` - Credential authorization removed
+- The `programmatic_access_type` and `hashed_token` fields on other events tell you when activity came from a token, and which one.
 
 **What to monitor:**
 
 - Tokens created with broad scopes (especially `repo`, `admin:org`)
-- Token creation followed immediately by API activity (might indicate scripted attacks)
+- Token creation or authorization followed immediately by API activity (might indicate scripted attacks)
 - Tokens authorized by users who don't typically use programmatic access
+- Fine-grained token approval requests for repositories outside the requester's normal scope
 
-### Fine-Grained Personal Access Tokens
-
-Fine-grained PATs have their own event types and require slightly different detection logic.
-
-**Key events:**
-- `fine_grained_personal_access_token.access_granted` - New fine-grained token authorized
-- `fine_grained_personal_access_token.access_revoked` - Token revoked
-
-**What to monitor:**
+**Fine-grained-specific checks:**
 
 - Tokens granted access to repositories outside the user's normal scope
 - Tokens with `contents: write` or `administration` permissions
@@ -175,12 +182,11 @@ Rulesets are the newer, more powerful successor to branch protection. They deser
 - `repository_ruleset.create` - New ruleset created
 - `repository_ruleset.update` - Ruleset modified
 - `repository_ruleset.destroy` - Ruleset deleted
-- `repo.bypass_rules_actor_update` - Bypass actors modified
 
 **What to monitor:**
 
 - Rulesets deleted on repositories with compliance requirements
-- Bypass actors added, especially service accounts or specific users
+- Bypass actors added, especially service accounts or specific users. There's no dedicated bypass-actor event; bypass list changes show up as `repository_ruleset.update`, so inspect the change details on those events.
 - Required status checks removed from rulesets
 - Ruleset changes outside of change management windows
 
@@ -190,7 +196,8 @@ These events are almost always bad news:
 
 - `org.disable_two_factor_requirement` - 2FA requirement removed
 - `dependabot_alerts.disable` - Vulnerability alerting turned off
-- `secret_scanning_push_protection.disable` - Secret detection disabled
+- `repository_secret_scanning_push_protection.disable` / `org.secret_scanning_push_protection_disable` / `business_secret_scanning_push_protection.disable` - Push protection disabled at the repo, org, or enterprise level
+- `secret_scanning_push_protection.bypass` - A user bypassed push protection on a detected secret
 - `repository_secret_scanning.disable` - Secret scanning turned off at repo level
 - `org.advanced_security_disabled_on_all_repos` - GHAS features disabled
 
@@ -204,7 +211,7 @@ Secret scanning alerts aren't just about finding secrets—the response patterns
 **Key events:**
 - `secret_scanning_alert.create` - A secret was detected in a commit
 - `secret_scanning_alert.resolve` - Alert marked as resolved
-- `secret_scanning_alert_location.create` - Additional location of existing secret found
+- `secret_scanning_alert.public_leak` - A secret from an alert was leaked in a public repository
 - `secret_scanning.disable` - Secret scanning turned off
 
 **What to monitor:**
@@ -335,7 +342,7 @@ Self-hosted runners can be used to pivot into your network. Monitor for unexpect
 
 ### Actions Cache Events
 
-- `actions_cache.deleted` - Cache entry removed
+- `actions_cache.delete` - A cache was deleted using the REST API
 
 **What to monitor:**
 
@@ -349,9 +356,10 @@ Codespaces create persistent cloud development environments that have access to 
 ### Key Events
 
 - `codespaces.create` - New codespace created
-- `codespaces.delete` - Codespace removed
-- `codespaces.publish` - Codespace published to a repository
-- `codespaces.access_settings_updated` - Access settings changed
+- `codespaces.destroy` - A user deleted a codespace
+- `codespaces.export_environment` - A codespace was exported to a branch on GitHub
+- `codespaces.trusted_repositories_access_update` - A user's Codespaces access and security setting (trusted repositories) was updated
+- `org.codespaces_access_updated` / `org.codespaces_user_access_allowed` - Org-level Codespaces access policy changed
 
 **What to monitor:**
 
@@ -364,7 +372,7 @@ Codespaces create persistent cloud development environments that have access to 
 
 ## Enterprise Managed Users: What's Different?
 
-If you're running an [Enterprise Managed Users (EMU)](https://docs.github.com/en/enterprise-cloud@latest/admin/identity-and-access-management/understanding-iam-for-enterprises/about-enterprise-managed-users) environment, your threat model and relevant events shift in some important ways. Traditional GitHub Enterprise Cloud orgs and EMU enterprises have fundamentally different identity architectures, which changes what you should monitor.
+If you're running an [Enterprise Managed Users (EMU)](https://docs.github.com/en/enterprise-cloud@latest/admin/concepts/identity-and-access-management/enterprise-managed-users) environment, your threat model and relevant events shift in some important ways. Traditional GitHub Enterprise Cloud orgs and EMU enterprises have fundamentally different identity architectures, which changes what you should monitor.
 
 ### The Good News: Reduced Attack Surface
 
@@ -418,9 +426,11 @@ These events track user lifecycle managed by your IdP:
 
 EMU enterprises have organization-level recovery codes for emergency access:
 
-- `org.recovery_codes_regenerated` - Recovery codes were regenerated
+- `org.recovery_codes_generated` - An owner generated the SSO recovery codes (`business.recovery_codes_generated` at the enterprise level)
+- `org.recovery_codes_viewed` / `org.recovery_codes_downloaded` / `org.recovery_codes_printed` - Someone accessed the recovery codes
 - `org.recovery_code_used` - Someone used a recovery code to sign in
 - `org.recovery_code_failed` - Failed recovery code attempt
+- `business.recovery_code_used` / `business.recovery_code_failed` - The same events for enterprise-level recovery codes
 
 **Detection rule:**
 > Any `org.recovery_code_used` event should trigger an immediate alert. These should essentially never be used in normal operations.
@@ -460,7 +470,7 @@ Look for this sequence in a short timeframe:
 ### The "Quiet Backdoor"
 
 Over a longer period:
-1. `public_key.create` or `personal_access_token.access_granted`
+1. `public_key.create`, `personal_access_token.access_granted`, or `org_credential_authorization.grant`
 2. Low activity for days/weeks
 3. Sudden spike in API or git activity
 
@@ -505,7 +515,7 @@ The clone is the prerequisite for this attack. You may not see where the code go
 A few gotchas we've already covered but are worth repeating:
 
 - `org.invite_member` includes the invitee's GitHub username but **not** their email address
-- `git.clone` and `git.push` events are only available via the REST API, audit log streaming, or exports. They don't appear in the web UI.
+- `git.clone` and `git.push` events don't appear in the web UI. The enterprise audit log retains Git events for seven days, versus 180 days for web events. Use [the REST API, JSON export, or streaming](https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/accessing-the-audit-log-for-your-enterprise) and store them externally if your detection rules need a longer baseline.
 - Timestamps are in UTC regardless of your organization's timezone settings
 
 ### EMU vs Traditional Enterprise Differences
@@ -523,7 +533,7 @@ If you can only monitor a handful of events, focus on these:
 | Critical | `org.disable_two_factor_requirement` | Authentication weakening |
 | Critical | `repo.transfer` | Entire repository exfiltration |
 | High | `public_key.create` | Persistent access establishment |
-| High | `deploy_key.create` | Persistent repo-level access |
+| High | `public_key.create` (with `repo`) | Persistent repo-level access via deploy keys |
 | High | `personal_access_token.access_granted` | Programmatic access creation |
 | High | `integration_installation.create` | Third-party access |
 | High | `repo.access` (visibility changes) | Accidental/intentional exposure |
@@ -533,6 +543,7 @@ If you can only monitor a handful of events, focus on these:
 | Medium | `workflows.disable_workflow` | CI/CD security bypass |
 | Medium | `secret_scanning_alert.create` | Credential exposure indicator |
 | Medium | `codespaces.create` (anomalies) | Persistent cloud access |
+| Medium | `api.request` (streaming only) | Token abuse and API-based exfiltration |
 
 ## Wrapping Up
 

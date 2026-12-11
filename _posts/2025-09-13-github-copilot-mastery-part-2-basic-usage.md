@@ -2,9 +2,10 @@
 layout: post
 title: "GitHub Copilot Mastery Part 2: Basic Usage Fundamentals"
 date: 2025-09-13 10:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [github-copilot, ai, developer-tools, productivity, vscode]
-excerpt: "Get up and running with GitHub Copilot's core features. Master code completions, next edit suggestions, and the Ask/Edit/Agent modes that will transform your coding workflow."
+excerpt: "Get up and running with GitHub Copilot's core features. Master code completions, next edit suggestions, and the Ask/Plan/Agent chat experiences that will transform your coding workflow."
 ---
 
 Welcome back to the GitHub Copilot Mastery series! In [Part 1](/blog/2025/09/11/github-copilot-mastery-part-1-prompt-crafting), we covered the art of prompt crafting. Now it's time to get our hands dirty with the actual tools and features that make Copilot such a game-changer.
@@ -18,26 +19,24 @@ Let's start with the basics—getting Copilot set up properly. I'm constantly am
 ### Prerequisites
 
 Before you start, make sure you have:
-- A [GitHub Copilot subscription](https://docs.github.com/en/copilot/overview-of-github-copilot/about-github-copilot-for-individuals) (Individual, Business, or Enterprise)
+- A [GitHub Copilot plan](https://docs.github.com/en/copilot/get-started/plans): Copilot Free works for getting started, and paid plans (Pro, Pro+, Max, Business, Enterprise) add larger monthly AI credit allowances and more features
 - A supported IDE (we'll focus on VS Code, but Copilot works in many editors)
 - An active internet connection (Copilot requires cloud connectivity)
 
 ### VS Code Installation
 
-1. **Install the GitHub Copilot Extension**
-   - Open VS Code
-   - Go to Extensions (Ctrl+Shift+X or Cmd+Shift+X)
-   - Search for "GitHub Copilot"
-   - Install the official Microsoft extension
+Setup got simpler since this post first went up. There used to be two extensions (GitHub Copilot and GitHub Copilot Chat); the first one has been folded into **GitHub Copilot Chat** (published by GitHub), and VS Code installs it for you ([Set up GitHub Copilot in VS Code](https://code.visualstudio.com/docs/setup/copilot)):
 
-2. **Install GitHub Copilot Chat** (highly recommended)
-   - Search for "GitHub Copilot Chat"
-   - Install this extension as well—it unlocks the conversational features
+1. **Open VS Code** (keep it updated; Copilot features track the latest release)
+
+2. **Turn on AI features**
+   - Hover over the Copilot icon in the Status Bar and select **Use AI Features**
+   - VS Code installs the required extension automatically
 
 3. **Sign In to GitHub**
-   - Use Cmd+Shift+P (Ctrl+Shift+P) to open the command palette
-   - Type "GitHub Copilot: Sign In"
-   - Follow the authentication flow
+   - Choose a sign-in method and follow the authentication flow
+   - If your account has no plan yet, you're enrolled in Copilot Free
+   - Using a GHE.com account? Choose **Continue with GHE.com** instead
 
 ### Verification
 
@@ -155,9 +154,9 @@ try {
 }
 ```
 
-## Ask/Edit/Agent Modes: The Power Trio
+## Ask/Plan/Agent: The Power Trio
 
-This is where Copilot Chat really shines. These three modes give you different ways to interact with Copilot beyond simple completions.
+This is where Copilot Chat really shines. The chat view gives you different ways to interact with Copilot beyond simple completions. When this post was first written the trio was Ask, Edit, and Agent. Edit mode has since been deprecated (more on that below), and the built-in **Plan** agent took its spot in the lineup.
 
 ### Ask Mode: Your AI Consultant
 
@@ -183,17 +182,17 @@ Copilot: This is an email validation regex that breaks down as follows:
 - Ask follow-up questions to dig deeper
 - Use it for code reviews and optimization suggestions
 
-### Edit Mode: AI-Powered Refactoring
+### Edit Mode (Deprecated) and Inline Chat: AI-Powered Refactoring
 
-Edit mode lets you select code and ask Copilot to modify it according to your instructions.
+Edit mode was deprecated in VS Code 1.110 and is being removed entirely ([VS Code 1.111 release notes](https://code.visualstudio.com/updates/v1_111)). For targeted changes, use inline chat in the editor, or ask Agent mode for a scoped edit and review the diff before you keep it.
 
 **Example workflow:**
 1. Select a function that needs improvement
-2. Open Copilot Chat
+2. Press Ctrl+I (Cmd+I on macOS) to open inline chat
 3. Type: "Make this function more efficient and add error handling"
-4. Review and accept/modify the suggestions
+4. Review the diff and **Keep** or **Undo** the changes
 
-**Common Edit mode use cases:**
+**Common targeted-edit use cases:**
 - Adding error handling to existing code
 - Optimizing performance
 - Converting between programming paradigms (imperative to functional)
@@ -202,7 +201,7 @@ Edit mode lets you select code and ask Copilot to modify it according to your in
 
 ### Agent Mode: Your AI Pair Programmer
 
-Agent mode (available with GitHub Copilot Chat) provides a conversational interface for complex coding tasks.
+[Agent mode](https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/use-copilot-agents/use-agent-mode) is now the default way to work in chat, and it does a lot more than talk. It plans the work, reads and searches your workspace, edits multiple files, runs terminal commands (with your approval), checks the results, and iterates until the task is done. It can also call tools from MCP servers you've configured.
 
 **Example interaction:**
 ```
@@ -214,7 +213,8 @@ Agent: I'll help you build that. Let's start with the basic structure:
 2. What type of authentication? (JWT, sessions, OAuth)
 3. What database will you use?
 
-Based on your answers, I'll generate the complete setup with:
+Based on your answers, I'll create the files, install dependencies,
+and run the tests to confirm everything works:
 - Route definitions
 - Authentication middleware  
 - Database models
@@ -222,23 +222,34 @@ Based on your answers, I'll generate the complete setup with:
 - Error handling
 ```
 
-## Coding Agent: Advanced Assistance
+For bigger features, start with the **Plan** agent (or type `/plan`) so you can review the approach before any code changes ([Using plan mode](https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/use-copilot-agents/use-plan-mode)).
 
-The Coding Agent is Copilot's most sophisticated mode, capable of understanding complex requirements and generating substantial code solutions.
+## Copilot Cloud Agent: Asynchronous Assistance
 
-### When to Use Coding Agent
+**Copilot cloud agent** (formerly Copilot coding agent) isn't an IDE mode. Assigning an issue to Copilot starts a GitHub Actions-backed session that works on a branch and can open a pull request for review. That's distinct from an interactive cloud sandbox session, which you can steer from supported clients. Both fall under the [Copilot in the cloud policy](https://docs.github.com/en/copilot/get-started/whats-changing-with-copilot-in-the-cloud).
 
-- **Starting new projects**: Get boilerplate and project structure
-- **Implementing complex algorithms**: Get well-structured, commented implementations
-- **Learning new frameworks**: Get example code with explanations
-- **Debugging complex issues**: Get analysis and suggested fixes
+You start it by:
+- Assigning an issue to **Copilot** on GitHub
+- Starting a task from the **Agents** tab on GitHub or from Copilot Chat on GitHub
+- Delegating work from your IDE (VS Code, JetBrains, Eclipse, and Visual Studio 2026)
+- Running `gh agent-task create "your task"` from the terminal
+
+See [Starting Copilot sessions](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/start-copilot-sessions) for the full list.
+
+### When to Use Cloud Agent
+
+- **Well-scoped backlog items**: Bug fixes, test coverage gaps, small features
+- **Work you don't need to watch**: Let it run while you focus on something else
+- **Dependency and migration chores**: Repetitive changes across a codebase
+- **Documentation updates**: Keep docs in sync with code changes
 
 ### Example: Building a Complete Feature
 
 ```
-You: "Create a user authentication system with login, logout, and JWT token management"
+Issue #42 (assigned to Copilot):
+"Create a user authentication system with login, logout, and JWT token management"
 
-Coding Agent: I'll create a complete authentication system for you. Here's what I'll build:
+Copilot cloud agent works through it on a branch and in a pull request:
 
 1. User model with password hashing
 2. Authentication routes (login/logout/refresh)
@@ -248,10 +259,14 @@ Coding Agent: I'll create a complete authentication system for you. Here's what 
 6. Error handling
 7. Example usage
 
-[Generates multiple files with complete implementation]
+[Pushes commits to the PR branch, runs your tests, and requests your review]
 ```
 
+You review the PR like any other teammate's work and leave comments to ask for changes.
+
 ### Advanced Agent Patterns
+
+These prompts work well in Agent mode locally or as cloud agent tasks:
 
 #### Project Analysis
 "Analyze this codebase and suggest improvements for performance and maintainability"
@@ -269,7 +284,10 @@ Coding Agent: I'll create a complete authentication system for you. Here's what 
 - `Esc`: Dismiss suggestion
 - `Alt+]` / `Option+]`: Next suggestion
 - `Alt+[` / `Option+[`: Previous suggestion
-- `Ctrl+Enter` / `Cmd+Enter`: Open all suggestions in a new tab
+- `Alt+\` / `Option+\`: Trigger an inline suggestion
+- `Ctrl+I` / `Cmd+I`: Inline chat
+
+The full list for every IDE is in the [Copilot keyboard shortcuts reference](https://docs.github.com/en/copilot/reference/keyboard-shortcuts).
 
 ### Configuration Optimization
 
@@ -283,10 +301,12 @@ Add these to your VS Code settings for a better experience:
         "plaintext": false,
         "markdown": true
     },
-    "github.copilot.editor.enableAutoCompletions": true,
-    "github.copilot.conversation.localeOverride": "en"
+    "github.copilot.nextEditSuggestions.enabled": true,
+    "github.copilot.chat.localeOverride": "en"
 }
 ```
+
+All three are documented in the [VS Code AI settings reference](https://code.visualstudio.com/docs/agents/reference/ai-settings).
 
 ### Working with Different File Types
 
@@ -313,13 +333,13 @@ Copilot isn't just for code—it works with:
 
 ### 4. Not Leveraging Chat Features
 ❌ **Don't**: Only use basic completions
-✅ **Do**: Use Ask/Edit/Agent modes for complex tasks
+✅ **Do**: Use Ask/Plan/Agent for complex tasks
 
 ## Key Takeaways
 
 Master these fundamentals to unlock Copilot's potential:
 
-1. **Set up properly**: Install both main extension and chat extension
+1. **Set up properly**: Turn on AI features in VS Code and sign in with the right account
 2. **Learn the modes**: Completions for speed, Chat for complexity
 3. **Use keyboard shortcuts**: They dramatically improve workflow
 4. **Provide context**: Better context leads to better suggestions
@@ -334,11 +354,11 @@ Start practicing these basic usage patterns in your daily coding. The more you u
 
 ## Additional Resources
 
-- [GitHub Copilot in VS Code](https://docs.github.com/en/copilot/getting-started-with-github-copilot?tool=vscode)
-- [Using GitHub Copilot Chat](https://docs.github.com/en/copilot/github-copilot-chat/using-github-copilot-chat-in-your-ide)
-- [Copilot Keyboard Shortcuts](https://docs.github.com/en/copilot/configuring-github-copilot/configuring-github-copilot-in-your-environment)
-- [GitHub Copilot Settings Reference](https://docs.github.com/en/copilot/configuring-github-copilot/configuring-github-copilot-settings-on-githubcom)
+- [Set up GitHub Copilot in VS Code](https://code.visualstudio.com/docs/setup/copilot)
+- [Using agent mode](https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/use-copilot-agents/use-agent-mode)
+- [Copilot Keyboard Shortcuts](https://docs.github.com/en/copilot/reference/keyboard-shortcuts)
+- [VS Code AI Settings Reference](https://code.visualstudio.com/docs/agents/reference/ai-settings)
 
 ---
 
-*This post is part 2 of the GitHub Copilot Mastery series. Coming up: IDE differences and how to optimize Copilot for your preferred development environment. Find me on [GitHub](https://github.com/jmassardo) or [LinkedIn](https://www.linkedin.com/in/jenna-massardo/).*
+*This post is part 2 of the GitHub Copilot Mastery series. Coming up: IDE differences and how to optimize Copilot for your preferred development environment. Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

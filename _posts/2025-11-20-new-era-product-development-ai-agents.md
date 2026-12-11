@@ -2,6 +2,7 @@
 layout: post
 title: "The New Era of Product Development: From Human-First to AI-Led Agents"
 date: 2025-11-20 10:00:00 -0500
+last_updated: 2026-11-25
 category: Blog
 tags: [ai, devops, automation, agents, sdlc, developer-tools, future-of-work]
 excerpt: "Software development is shifting from human-first autocomplete to autonomous AI agents that plan, code, test, and deploy - here's how the next three years will reshape how we build software."
@@ -46,7 +47,7 @@ Let's look at how AI agents are being deployed across the software development l
 
 ### Deploy
 - **Agent mode** adds rollback steps if deployment fails
-- **Prompt-based agents** asyncronously troubleshoot deployment errors and alert stakeholders
+- **Prompt-based agents** asynchronously troubleshoot deployment errors and alert stakeholders
 - **Coding agents** define automated fixes with error context
 
 ### Operate
@@ -137,4 +138,4 @@ Together, governance, agents, and human creativity will define the next generati
 
 ---
 
-*Have thoughts on AI governance or agent orchestration? Find me on [GitHub](https://github.com/jmassardo) or [LinkedIn](https://www.linkedin.com/in/jenna-massardo/).*
+*Have thoughts on AI governance or agent orchestration? Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

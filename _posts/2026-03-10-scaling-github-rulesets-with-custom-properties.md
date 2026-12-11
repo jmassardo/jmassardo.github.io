@@ -2,6 +2,7 @@
 layout: post
 title:  "Scaling GitHub Rulesets with Custom Properties: A Strategy for Enterprise Governance"
 date:   2026-03-10 10:00:00 -0500
+last_updated: 2026-11-25
 category: Blog
 tags: [github, security, devops, best-practices, governance, compliance, enterprise]
 excerpt: "Stop managing hundreds of one-off rulesets. Use custom properties to build a tiered governance model that scales across thousands of repos."
@@ -220,9 +221,50 @@ For repo owners, the experience is even simpler. When they look at their repo's 
 
 The UI is fine for prototyping, but if you're managing 100,000+ repos across dozens of orgs, you need automation. Let's talk about how to deploy this model programmatically.
 
+### Start at the Enterprise Level When You Can
+
+If your orgs all live under one GitHub Enterprise Cloud enterprise, don't copy the same property schema and rulesets into every org. Define them once at the enterprise level instead. [Enterprise custom properties and enterprise rulesets](https://github.blog/changelog/2025-03-24-enterprise-custom-properties-enterprise-rulesets-and-pull-request-merge-method-rule-are-all-now-generally-available/) have been generally available since March 2025:
+
+- **Enterprise custom properties** are defined once and show up in every org in the enterprise, sharing a namespace with org-level properties. Org owners (or repo admins, if you allow it) still set the *values* on each repository. If you already built a property at the org level, you can [promote it to the enterprise](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-repositories-in-your-enterprise/managing-custom-properties-for-repositories-in-your-enterprise). An enterprise can have up to 100 property definitions.
+- **Enterprise rulesets** target organizations (all of them, a list, a name pattern, or `~EMUS`), then repositories within those orgs by name or by custom property. One `Regulatory_Compliance: high` ruleset at the enterprise level replaces dozens of identical org-level copies. See [Enforcing policies for code governance in your enterprise](https://docs.github.com/en/enterprise-cloud@latest/admin/enforcing-policies/enforcing-policies-for-your-enterprise/enforcing-policies-for-code-governance).
+- **Organization custom properties** went [GA in January 2026](https://github.blog/changelog/2026-01-13-organization-custom-properties-now-generally-available/). Tag orgs with metadata like `region: EMEA` or `business-unit: Platform`, and enterprise rulesets can target orgs by property instead of by hand-maintained lists, including orgs created next month. See [Managing custom properties for organizations](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-organizations-in-your-enterprise/managing-custom-properties-for-organizations).
+
+Both have APIs. Define the property once with [`PATCH /enterprises/{enterprise}/properties/schema`](https://docs.github.com/en/enterprise-cloud@latest/rest/enterprise-admin/custom-properties) (same body shape as the org example below), then create the ruleset with [`POST /enterprises/{enterprise}/rulesets`](https://docs.github.com/en/enterprise-cloud@latest/rest/enterprise-admin/rules):
+
+```bash
+curl -L \
+  -X POST \
+  -H "Accept: application/vnd.github+json" \
+  -H "Authorization: Bearer $GH_TOKEN" \
+  https://api.github.com/enterprises/my-enterprise/rulesets \
+  -d '{
+    "name": "Regulatory Compliance - high",
+    "target": "branch",
+    "enforcement": "evaluate",
+    "conditions": {
+      "organization_name": { "include": ["~ALL"], "exclude": [] },
+      "repository_property": {
+        "include": [
+          { "name": "Regulatory_Compliance", "property_values": ["high"] }
+        ],
+        "exclude": []
+      },
+      "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] }
+    },
+    "rules": [
+      { "type": "deletion" },
+      { "type": "non_fast_forward" }
+    ]
+  }'
+```
+
+Add the rest of your Regulatory Compliance rules to the `rules` array (the [enterprise rules API reference](https://docs.github.com/en/enterprise-cloud@latest/rest/enterprise-admin/rules) lists every rule type and its parameters). To scope by org metadata instead of `~ALL`, swap `organization_name` for an `organization_property` condition.
+
+The org-level approach in the rest of this section is still the right tool when you have multiple enterprises, orgs outside an enterprise, or teams that genuinely need org-specific rulesets layered on top of the enterprise baseline.
+
 ### Automating Property Definitions
 
-Use the [REST API for custom properties](https://docs.github.com/en/enterprise-cloud@latest/rest/orgs/custom-properties) to define your property schema consistently across every org. The `PATCH /orgs/{org}/properties/schema` endpoint lets you create or update multiple properties in a single call:
+If you're managing properties per org, use the [REST API for custom properties](https://docs.github.com/en/enterprise-cloud@latest/rest/orgs/custom-properties) to define your property schema consistently across every org. The `PATCH /orgs/{org}/properties/schema` endpoint lets you create or update multiple properties in a single call:
 
 ```bash
 curl -L \
@@ -245,7 +287,7 @@ curl -L \
   }'
 ```
 
-Wrap this in a script that iterates over your list of orgs, and you've got consistent property definitions everywhere in minutes.
+Wrap this in a script that iterates over your list of orgs, and you've got consistent property definitions everywhere in minutes. (Or skip the loop entirely and make the same call once against `/enterprises/{enterprise}/properties/schema`.)
 
 ### Bulk-Assigning Property Values
 
@@ -357,7 +399,7 @@ This doc becomes your single source of truth when onboarding new admins, answeri
 - **Don't skip the developer communication.** Engineers hate surprises. Tell them what's changing, why, and what they need to do differently. At enterprise scale, this probably means partnering with your internal dev experience team.
 - **Don't ignore the `none` tier.** Even your least-regulated repos should have secrets protection. That's non-negotiable.
 - **Don't set it and forget it.** Compliance requirements evolve. Review your tier definitions at least quarterly.
-- **Don't manually manage rulesets across orgs.** Export, version control, and automate. If you're clicking through the UI to replicate rulesets across 20 orgs, you're doing it wrong.
+- **Don't manually manage rulesets across orgs.** Export, version control, and automate. If you're clicking through the UI to replicate rulesets across 20 orgs, you're doing it wrong. If those 20 orgs share an enterprise, an enterprise ruleset removes the replication problem entirely.
 
 ## Summary and Key Takeaways
 
@@ -368,7 +410,7 @@ Here's your action plan:
 1. **Audit your current state.** What branch protection rules and rulesets do you have today? What patterns emerge across your orgs?
 2. **Design your property taxonomy.** Start with one property (like `Regulatory Compliance`) and define clear tiers.
 3. **Build modular rulesets.** One ruleset per policy concern, not per repo or permutation.
-4. **Automate deployment.** Use the REST API to push property definitions and values. Export rulesets as JSON and store them in a config repo.
+4. **Automate deployment.** Define properties and rulesets at the enterprise level where you can. Use the REST API to push property definitions and values, and store ruleset JSON in a config repo.
 5. **Deploy in Evaluate mode.** Use Rule Insights to validate before enforcing.
 6. **Communicate the change.** Give developers a clear reference for what each tier means.
 7. **Roll out org by org.** Start with a pilot org, validate, then expand across the enterprise.
@@ -384,4 +426,11 @@ The goal isn't just compliance - it's compliance that doesn't slow your teams do
 - [Managing rulesets for repositories in your organization](https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-organization-settings/managing-rulesets-for-repositories-in-your-organization)
 - [Creating rulesets for repositories in your organization](https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-organization-settings/creating-rulesets-for-repositories-in-your-organization)
 - [REST API endpoints for custom properties](https://docs.github.com/en/enterprise-cloud@latest/rest/orgs/custom-properties)
+- [Managing custom properties for repositories in your enterprise](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-repositories-in-your-enterprise/managing-custom-properties-for-repositories-in-your-enterprise)
+- [Enforcing policies for code governance in your enterprise](https://docs.github.com/en/enterprise-cloud@latest/admin/enforcing-policies/enforcing-policies-for-your-enterprise/enforcing-policies-for-code-governance)
+- [REST API endpoints for enterprise rules](https://docs.github.com/en/enterprise-cloud@latest/rest/enterprise-admin/rules)
 - [REST API endpoints for organization rules](https://docs.github.com/en/enterprise-cloud@latest/rest/orgs/rules)
+
+---
+
+*Questions about rulesets or custom properties? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

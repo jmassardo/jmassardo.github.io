@@ -623,3 +623,7 @@ Running agentic AI tools in autopilot mode is a productivity multiplier, but doi
 The pattern is simple: **mount, constrain, execute, merge**. Whether you are using Copilot CLI, Claude Code, Aider, or whatever ships next, the sandbox approach keeps your host safe while letting the AI do its thing.
 
 Now go run `--yolo` mode. You have earned it.
+
+---
+
+*Have questions about sandboxing AI agents or a setup worth sharing? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

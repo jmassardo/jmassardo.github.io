@@ -2,6 +2,7 @@
 layout: post
 title: "GitHub Well-Architected for Financial Services, Part 3: Source Code Management and Change Control"
 date: 2026-11-10 10:03:00 -0600
+last_updated: 2026-12-11
 category: Blog
 tags: [github, well-architected, financial-services, compliance, security, governance, change-management, rulesets, sox]
 excerpt: "Make financial-services repositories easy to find, maintain, and contribute to, with clear ownership, effective reviews, risk-tiered change controls, and evidence that follows the release."
@@ -174,7 +175,7 @@ Change-control features are mostly consistent across GitHub deployment models. H
 |---|---|
 | **GHEC (personal accounts)** | Full ruleset stack: repository, organization, and [enterprise-level rulesets](https://docs.github.com/en/enterprise-cloud@latest/admin/enforcing-policies/enforcing-policies-for-your-enterprise/enforcing-policies-for-code-governance). Repositories in personal namespaces sit outside your org rulesets, so keep regulated code in organizations. |
 | **GHEC with EMU** | Same feature set, plus enterprise rulesets can target **all repositories owned by users in your enterprise**, closing the personal-namespace gap. Managed users cannot push to repositories outside the enterprise, which simplifies your fork story. |
-| **GHEC with data residency (GHE.com)** | EMU-only, so the EMU notes apply. None of the change-control features in this post appear on the [GHE.com unavailable features list](https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency/feature-overview-for-github-enterprise-cloud-with-data-residency). GitHub Marketplace is unavailable, so ticketing or status-check apps must be installed from their source. |
+| **GHEC with data residency (GHE.com)** | EMU-only, so the EMU notes apply. Check effective policy and app compatibility on your enterprise; absence from the [GHE.com feature overview](https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency/feature-overview-for-github-enterprise-cloud-with-data-residency) does not establish parity. GitHub Marketplace is unavailable for discovery, purchase, and direct installation; use the app provider's supported installation route. |
 | **GHES (3.22)** | Organization and repository rulesets, push rulesets, Evaluate mode, rule insights, [required workflows](https://docs.github.com/en/enterprise-server@3.22/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-workflows-to-pass-before-merging), and [immutable releases](https://docs.github.com/en/enterprise-server@3.22/code-security/concepts/supply-chain-security/immutable-releases) are documented. Plan on org-level rulesets per organization rather than assuming enterprise code-governance parity. [Ruleset history](https://docs.github.com/en/enterprise-server@3.22/organizations/managing-organization-settings/managing-rulesets-for-repositories-in-your-organization) only covers changes made after upgrading to 3.17 or later. You own log retention for the appliance. |
 
 **Takeaway:** if you run multiple GHES organizations, store your rulesets as JSON in a repo and apply them with the API so every org gets the same baseline.
@@ -513,8 +514,8 @@ Know the windows; most are shorter than your audit period:
 | Source | What it proves | Retention you get |
 |---|---|---|
 | Pull request and review metadata | Author, final head SHA, review commit IDs/times, merger, ticket | Repository lifecycle is not a retention guarantee; archive at merge |
-| Checks, runs, commit statuses, logs and artifacts | Gate results and exact workflow/candidate identity | On github.com, follow Actions retention since [October 1, 2026](https://github.blog/changelog/2026-10-01-actions-retention-now-covers-checks-runs-and-statuses/), including third-party checks/statuses; default 90 days. Archive at merge, not quarter end. Verify GHE.com/GHES behavior separately. |
-| [Enterprise audit log](https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/about-the-audit-log-for-your-enterprise) | Ruleset changes, overrides, property changes | 180 days (Git events: 7 days) unless [streamed](https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/streaming-the-audit-log-for-your-enterprise) |
+| Checks, runs, commit statuses, logs and artifacts | Gate results and exact workflow/candidate identity | On github.com, follow Actions retention since [October 1, 2026](https://blog.github.com/changelog/2026-10-01-actions-retention-now-covers-checks-runs-and-statuses/), including third-party checks/statuses; default 90 days. Archive at merge, not quarter end. Verify GHE.com/GHES behavior separately. |
+| [Enterprise audit log](https://docs.github.com/en/enterprise-cloud@latest/admin/concepts/security-and-compliance/audit-log-for-an-enterprise) | Ruleset changes, overrides, property changes | GitHub retains audit events for 180 days (Git events: 7 days). [Stream events](https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/streaming-the-audit-log-for-your-enterprise) to retain them independently. |
 | Ruleset history | Every ruleset iteration (bypass list excluded) | 180 days |
 | [Rule suites API](https://docs.github.com/en/enterprise-cloud@latest/rest/repos/rule-suites) | Supplemental evaluation details for an investigated change; not a continuous event feed | Time-window filters include `hour`, `day`, `week`, and `month`; verify source availability during recovery |
 | Rule insights CSV | Aggregated evaluations and bypass hot spots | Export on demand |
@@ -612,3 +613,7 @@ Sources are linked in [The requirements](#the-requirements) and beside each proc
 - [Custom properties (enterprise)](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-organizations-in-your-enterprise/custom-properties)
 - [REST API: custom properties](https://docs.github.com/en/enterprise-cloud@latest/rest/orgs/custom-properties)
 - [PCAOB AS 2201 version effective December 15, 2026](https://pcaobus.org/oversight/standards/auditing-standards/details/as-2201--an-audit-of-internal-control-over-financial-reporting-that-is-integrated-with-an-audit-of-financial-statements-(effective-on-12-15-2026))
+
+---
+
+*How is your team balancing change control with delivery speed? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

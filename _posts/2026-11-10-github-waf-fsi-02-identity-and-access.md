@@ -2,6 +2,7 @@
 layout: post
 title: "GitHub Well-Architected for Financial Services, Part 2: Identity and Access Management"
 date: 2026-11-10 10:02:00 -0600
+last_updated: 2026-12-11
 category: Blog
 tags: [github, well-architected, financial-services, compliance, security, governance, identity, access-management, least-privilege]
 excerpt: "Give engineers and service identities the access they need without leaving permissions behind: practical onboarding, least privilege, reliable offboarding, and tested recovery for financial institutions."
@@ -262,7 +263,7 @@ IAM must test automated disablement through supported provisioning before produc
 |---|---|---|
 | Enterprise | Enterprise owner | 2-3 named humans plus break-glass (next section) |
 | Enterprise | [Enterprise custom roles](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-roles-in-your-enterprise/create-custom-roles) (**public preview; excluded from production**) | Use narrowly controlled owner execution and exported evidence for independent reviewers. |
-| Enterprise | [Enterprise security manager](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-roles-in-your-enterprise/abilities-of-roles) (**public preview; excluded from production**) | Use the GA organization security manager role in every in-scope organization, reconciled centrally |
+| Enterprise | [Enterprise security manager](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-roles-in-your-enterprise/abilities-of-roles) (**public preview; excluded from production**). This role can read code in all enterprise repositories and write to all security alerts. | Use the GA organization security manager role in every in-scope organization, reconciled centrally. |
 | Organization | [Security manager](https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-peoples-access-to-your-organization-with-roles/managing-security-managers-in-your-organization) (GA) | Assigned to the AppSec team. Read on all repos, write on security alerts. |
 | Organization | [Custom organization roles](https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-peoples-access-to-your-organization-with-roles/permissions-of-custom-organization-roles) | e.g. an auditor role with "View organization audit log" |
 | Repository | [Custom repository roles](https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/about-custom-repository-roles) | Up to 20; inherit from a base role and add permissions |
@@ -533,7 +534,11 @@ Regulatory sources are linked in [The requirements](#the-requirements); procedur
 - [Essentials of governance and administration with GitHub Enterprise](https://learn.github.com/well-architected/library/governance/recommendations/governance-administration-essentials/)
 - [Securing the developer workspace](https://learn.github.com/well-architected/library/application-security/recommendations/securing-developer-workspace/)
 - [Restricting network traffic to your enterprise with an IP allow list](https://docs.github.com/en/enterprise-cloud@latest/admin/configuring-settings/hardening-security-for-your-enterprise/restricting-network-traffic-to-your-enterprise-with-an-ip-allow-list)
-- [About the audit log for your enterprise](https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/about-the-audit-log-for-your-enterprise)
+- [Audit log for an enterprise](https://docs.github.com/en/enterprise-cloud@latest/admin/concepts/security-and-compliance/audit-log-for-an-enterprise)
 - [Audit log events for your enterprise](https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/audit-log-events-for-your-enterprise)
 - [Larger-runner capabilities](https://docs.github.com/en/enterprise-cloud@latest/actions/concepts/runners/larger-runners) (implementation owned by Part 6)
 - [GitHub Pre-release License Terms](https://docs.github.com/en/site-policy/github-terms/github-pre-release-license-terms)
+
+---
+
+*Working through identity and access controls for GitHub? Compare notes with me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

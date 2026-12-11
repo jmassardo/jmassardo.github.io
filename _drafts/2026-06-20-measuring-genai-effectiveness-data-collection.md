@@ -325,6 +325,6 @@ We've got data flowing. In **[Part 2: Building the Dashboard](/blog/2026/03/10/m
 
 The full source code for everything in this series is available at [**jmassardo/copilot-metrics-dashboard**](https://github.com/jmassardo/copilot-metrics-dashboard).
 
-## Closing
+---
 
 *Have questions about measuring GenAI effectiveness or want to share how your team tracks developer productivity? Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

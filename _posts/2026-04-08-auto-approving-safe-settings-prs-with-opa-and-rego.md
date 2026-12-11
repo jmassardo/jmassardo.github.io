@@ -5,6 +5,7 @@ date: 2026-04-08 10:00:00 -0500
 category: Blog
 tags: [github, devops, automation, security, policy-as-code, ci-cd, opa, rego]
 excerpt: "Use OPA and Rego to validate safe-settings YAML configurations in PRs and automatically approve changes that conform to your organization's standards."
+last_updated: 2026-11-25
 ---
 
 If you manage GitHub repositories at scale, you've probably found [safe-settings](https://github.com/github/safe-settings). It lets you define your repository configurations -- branch protections, team access, collaborators, labels, and more -- as YAML files stored in a central `admin` repository. Config-as-code for your GitHub org. Beautiful.
@@ -185,7 +186,7 @@ warn contains msg if {
 
 A few notes on this Rego:
 
-- `import rego.v1` uses modern Rego syntax, recommended for OPA v1.x+
+- `import rego.v1` opts the file into Rego v1 syntax. OPA 1.0 and later, and conftest 0.60 and later, already default to v1, so on current versions the import is a harmless no-op that keeps the policy working on older tooling
 - `deny contains msg if { ... }` is a partial set rule -- each matching condition adds a message to the `deny` set
 - `warn` rules show violations in the output but don't affect the exit code, so the auto-approval still proceeds for warnings
 - conftest evaluates the `main` package by default
@@ -256,6 +257,7 @@ Get into the habit of running this before every push to the `admin` repo. It's a
 
 With policies written and tested, wire it all together. Create `.github/workflows/validate-settings.yml` in your `admin` repo:
 
+{% raw %}
 ```yaml
 name: Validate and Auto-Approve Settings PRs
 
@@ -265,11 +267,11 @@ on:
       - '.github/settings.yml'
       - '.github/repos/**'
       - '.github/suborgs/**'
+      - 'policy/**'
+      - '.github/workflows/**'
 
 permissions:
   contents: read
-  pull-requests: write
-  checks: write
 
 jobs:
   validate:
@@ -277,46 +279,77 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       all_passed: ${{ steps.check.outputs.all_passed }}
+      settings_only: ${{ steps.check.outputs.settings_only }}
 
     steps:
       - name: Checkout PR
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history so the base branch is available for git diff
+
+      - name: Checkout trusted policies from the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.base_ref }}
+          path: trusted
+          sparse-checkout: policy
 
       - name: Install conftest
+        env:
+          CONFTEST_VERSION: "0.71.1"
         run: |
-          CONFTEST_VERSION="0.57.0"
-          curl -sSL "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" \
-            | tar xz conftest
+          base="https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}"
+          tarball="conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          curl -sSLO "${base}/${tarball}"
+          curl -sSL "${base}/checksums.txt" | grep " ${tarball}$" | sha256sum -c -
+          tar xzf "$tarball" conftest
           sudo mv conftest /usr/local/bin/
-
-      - name: Get changed settings files
-        id: changed-files
-        run: |
-          files=$(git diff --name-only origin/${{ github.base_ref }}...HEAD \
-            | grep -E '^\.github/(settings\.yml|repos/|suborgs/)' || true)
-          echo "all_changed_files=$files" >> "$GITHUB_OUTPUT"
+          conftest --version
 
       - name: Run OPA policy checks
         id: check
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
+          mapfile -t changed < <(git diff --name-only "origin/${BASE_REF}...HEAD")
           all_passed=true
-          for file in ${{ steps.changed-files.outputs.all_changed_files }}; do
+          settings_only=true
+          checked=0
+
+          for file in "${changed[@]}"; do
+            if [[ ! "$file" =~ ^\.github/(settings\.yml|repos/|suborgs/) ]]; then
+              echo "::notice file=${file}::Not a settings file, so this PR needs a human review."
+              settings_only=false
+              continue
+            fi
+            if [[ ! -f "$file" ]]; then
+              echo "::notice file=${file}::Settings file deleted, so this PR needs a human review."
+              settings_only=false
+              continue
+            fi
             echo "Checking: $file"
-            if ! conftest test "$file" --policy policy/ --output github; then
+            checked=$((checked + 1))
+            if ! conftest test "$file" --policy trusted/policy/ --output github; then
               all_passed=false
             fi
           done
+
+          [[ "$checked" -gt 0 ]] || settings_only=false
           echo "all_passed=$all_passed" >> "$GITHUB_OUTPUT"
+          echo "settings_only=$settings_only" >> "$GITHUB_OUTPUT"
+          [[ "$all_passed" == "true" ]] # fail the check when any policy is violated
 
   auto-approve:
     name: Auto-Approve PR
     needs: validate
     runs-on: ubuntu-latest
-    if: needs.validate.outputs.all_passed == 'true'
+    if: needs.validate.outputs.all_passed == 'true' && needs.validate.outputs.settings_only == 'true'
+    permissions:
+      pull-requests: write
 
     steps:
       - name: Approve PR
-        uses: actions/github-script@v7
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -328,14 +361,23 @@ jobs:
               body: 'All settings files conform to OPA policy. Auto-approving.'
             });
 ```
+{% endraw %}
+
+> **Required setting:** The approve step fails with "GitHub Actions is not permitted to approve pull requests" unless **Allow GitHub Actions to create and approve pull requests** is enabled under **Settings > Actions > General > Workflow permissions**. New organizations and personal repositories have it turned off by default, and repositories in an organization inherit the org setting, so an org owner may need to allow it first. See [Managing GitHub Actions settings for a repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#preventing-github-actions-from-creating-or-approving-pull-requests).
 
 A few things worth calling out explicitly:
 
-**`permissions` block** -- `pull-requests: write` is the minimum scope needed for the auto-approve step. Don't grant more than necessary. `checks: write` lets conftest post inline annotations on the PR diff.
+**`permissions` blocks** -- The workflow defaults to `contents: read`, and only the `auto-approve` job gets `pull-requests: write`, which is the minimum scope needed to submit a review. Don't grant more than necessary. conftest's annotations are plain workflow commands, so no `checks: write` is needed.
 
-**`if` condition on `auto-approve`** -- The approval only triggers when every policy check passes. Any violation skips the job entirely. No approval, PR stays pending until the author fixes it and pushes a new commit.
+**`fetch-depth: 0`** -- `actions/checkout` fetches a single commit by default, so `origin/<base>` wouldn't exist and the `git diff` would fail. Fetching full history makes the base branch available. The changed-file list stays inside one step as a bash array, which avoids the multi-line `$GITHUB_OUTPUT` trap of writing a newline-separated list to a single `key=value` line.
 
-**`--output github`** -- Tells conftest to emit GitHub Actions annotations alongside the standard output. Failed checks show up as inline comments on the exact lines in the diff. Much cleaner than sifting through raw logs.
+**Policies come from the base branch** -- The second checkout pulls `policy/` from the target branch into `trusted/`, and conftest evaluates against that copy. Otherwise a PR could weaken `policy/settings.rego` and approve itself in the same change. For the same reason, any PR that touches files outside the settings paths (policies, workflows, anything else) or deletes a settings file is never auto-approved. It gets a notice and waits for a human.
+
+**`if` condition on `auto-approve`** -- The approval only triggers when every policy check passes and the PR only touches settings files. Any violation fails the `validate` job and skips the approval. No approval, PR stays pending until the author fixes it and pushes a new commit.
+
+**`--output github`** -- Tells conftest to emit GitHub Actions annotations alongside the standard output. Failures show up as annotations on the offending file in the PR's **Files changed** view and the run summary. Much cleaner than sifting through raw logs.
+
+**Pinned versions** -- The actions are pinned to full commit SHAs with the release tag in a comment, and the conftest download is checked against the release's `checksums.txt`. Let Dependabot bump both.
 
 ## What Happens When Policies Fail
 
@@ -358,7 +400,11 @@ Before enabling this in production, think through a few things:
 
 **CODEOWNERS** -- Use a `CODEOWNERS` file in the `admin` repo to require specific teams to review changes in specific paths. The bot handles "does this meet our schema standards?" while CODEOWNERS handles "is this a reasonable change for this team to make?"
 
-**Token scope** -- The `GITHUB_TOKEN` is scoped to the repository and expires after the workflow run. This is exactly right. Don't use a PAT here unless you have a specific reason to, and if you do, give it the minimum required scopes.
+**Token scope** -- The `GITHUB_TOKEN` is scoped to the repository and expires after the workflow run. This is exactly right. Don't use a PAT here unless you have a specific reason to, and if you do, give it the minimum required scopes. Pull requests from forks get a read-only `GITHUB_TOKEN` and can't be auto-approved, which is the behavior you want for an `admin` repo anyway.
+
+**Dismiss stale approvals** -- An approval sticks to the PR, not to the commit. If the author pushes a non-conforming change after the bot approved, the old approval still counts unless you enable **Dismiss stale pull request approvals when new commits are pushed** in the branch protection rule or ruleset for the default branch. Turn it on. The workflow reruns on the new push and re-approves only if the new commit passes.
+
+**Rulesets** -- safe-settings also manages `rulesets` at the org, suborg, and repo level, including bypass actors. If your settings files use them, extend the policy suite to cover them. A policy that only inspects `branches:` will happily pass a PR that adds a permissive ruleset.
 
 **Policy coverage** -- These policies catch structural issues. They do not catch semantic problems like "this team shouldn't have push access to this particular service." Keep humans in the loop for changes that touch permissions in sensitive repos.
 
@@ -401,6 +447,6 @@ You now have a complete system: safe-settings manages your repo configs as code,
 
 The result is a system where routine changes merge with zero manual review time, while genuinely interesting changes still land in front of the right people. That's the goal: not removing humans from the loop, but removing them from the parts of the loop where they add no value.
 
-## Closing
+---
 
 *Have questions or want to share how you're using OPA for GitHub automation? Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

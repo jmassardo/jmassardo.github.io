@@ -2,12 +2,15 @@
 layout: post
 title: "The Complete Guide to Migrating to GitHub Enterprise Managed Users"
 date: 2026-01-14 10:00:00 -0500
+last_updated: 2026-11-25
 category: Blog
 tags: [github, enterprise, migration, identity, security, devops, emu]
 excerpt: "A practical, prescriptive guide for migrating to GitHub Enterprise Cloud with Enterprise Managed Users (EMU), including requirements, identity lifecycle management, security hardening, and tips for a smooth transition."
 ---
 
 Migrating to GitHub Enterprise Cloud with Enterprise Managed Users (EMU) is one of those projects that sounds straightforward until you're knee-deep in identity provider configurations wondering why SCIM provisioning just deleted half your test users and renamed the other half. Trust me, I've been there.
+
+> **Updated November 2026:** I corrected several things that would have tripped you up if you followed this guide verbatim: IdP group connections now use the EMU external groups API (the team-sync API doesn't work with EMU), GEI has no `--dry-run` flag (use trial migrations instead) and now supports GitLab sources, fine-grained PAT approval is a settings-page policy rather than an API field, the audit log settings paths moved, and `actions/create-github-app-token` is on v3 with `client-id`. Doc links now point at the reorganized `managing-iam` pages.
 
 This guide is designed to help you navigate the migration process with your sanity intact. Whether you're coming from standard GitHub Enterprise Cloud (GHEC), GitHub Enterprise Server (GHES), or another SCM platform entirely, we'll cover the requirements, considerations, gotchas, and hard-won lessons that will make your migration successful.
 
@@ -112,7 +115,7 @@ Enterprise Managed Users is GitHub's solution for organizations that need centra
 
 Think of it as the difference between "bring your own device" and "company-issued laptops." Both can work, but they serve different security and compliance requirements.
 
-For the full rundown, see GitHub's official documentation on [About Enterprise Managed Users](https://docs.github.com/en/enterprise-cloud@latest/admin/identity-and-access-management/understanding-iam-for-enterprises/about-enterprise-managed-users).
+For the full rundown, see GitHub's official documentation on [About Enterprise Managed Users](https://docs.github.com/en/enterprise-cloud@latest/admin/concepts/identity-and-access-management/enterprise-managed-users).
 
 ## When Should You Use EMU?
 
@@ -327,8 +330,11 @@ sequenceDiagram
 | Conditional Access Policy | Limited | Full support (with OIDC) |
 | User lifecycle management | Manual | Automated via SCIM |
 | Identity provider | Optional | Required |
+| Copilot cloud agent in user-owned repos | Yes | No (only in org-owned repos) |
+| Star, watch, or comment on repos outside the enterprise | Yes | No (view-only) |
+| Guest collaborator role (no internal repo access outside orgs they're added to) | N/A | Yes |
 
-For the complete list of restrictions, see [Abilities and restrictions of managed user accounts](https://docs.github.com/en/enterprise-cloud@latest/admin/identity-and-access-management/understanding-iam-for-enterprises/abilities-and-restrictions-of-managed-user-accounts).
+For the complete list of restrictions, see [Abilities and restrictions of managed user accounts](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/understanding-iam-for-enterprises/abilities-and-restrictions-of-managed-user-accounts).
 
 ---
 
@@ -354,13 +360,15 @@ EMU requires a compatible identity provider. GitHub has "paved-path" integration
 
 **Critical Note:** The combination of Okta and Entra ID for SSO and SCIM (in either order) is explicitly **not supported**. GitHub's SCIM API will return errors if this combination is configured.
 
+You can also switch protocols later: GitHub documents migration paths [from SAML to OIDC](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/reconfiguring-iam-for-enterprise-managed-users/migrating-from-saml-to-oidc) and [from OIDC to SAML](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/reconfiguring-iam-for-enterprise-managed-users/migrating-from-oidc-to-saml), so picking SAML today doesn't lock you out of Entra ID Conditional Access Policy support later. Plan it as its own change window, because it involves reconfiguring authentication for the whole enterprise.
+
 If you're using a non-partner IdP, you can still configure EMU, but your system must:
 - Adhere to GitHub's integration guidelines
 - Provide authentication using SAML 2.0 specification
 - Provide user lifecycle management using SCIM 2.0 specification
 - Communicate with GitHub's REST API for SCIM
 
-See [Configuring SCIM provisioning for Enterprise Managed Users](https://docs.github.com/en/enterprise-cloud@latest/admin/identity-and-access-management/provisioning-user-accounts-for-enterprise-managed-users/configuring-scim-provisioning-for-enterprise-managed-users) for detailed setup instructions.
+See [Configuring SCIM provisioning for Enterprise Managed Users](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/provisioning-user-accounts-with-scim/configuring-scim-provisioning-for-users) for detailed setup instructions.
 
 ### 2. Inventory Your Current State
 
@@ -589,7 +597,7 @@ Remember: In EMU, team membership is managed via your IdP. This is a great oppor
 This is critical. Before migration:
 
 1. **Rotate all secrets** - Any token, API key, or credential in your code should be rotated to prevent the possiblity of comprimise from a leaked secret.
-2. **Check for committed secrets** - Use [GitHub Secret Scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning) or tools like [truffleHog](https://github.com/trufflesecurity/trufflehog) or [gitleaks](https://github.com/gitleaks/gitleaks)
+2. **Check for committed secrets** - Use [GitHub Secret Scanning](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning) or tools like [truffleHog](https://github.com/trufflesecurity/trufflehog) or [gitleaks](https://github.com/gitleaks/gitleaks)
 3. **Review Actions secrets** - Document all repository and organization secrets that will need to be recreated
 
 ```bash
@@ -659,7 +667,7 @@ Be aware that:
 - Changing a user's email in the IdP will unlink contribution history
 - Avoid using any type of randomly generated number or ID as part of the username. It might seem like an easy way to deal with name collisions but if something in the user record updates, SCIM will reprocess the user object and any expressions. TLDR, if you use `rand()` your usernames will change and your users will have a bad time...
 
-See [Username considerations for external authentication](https://docs.github.com/en/enterprise-cloud@latest/admin/identity-and-access-management/managing-iam-for-your-enterprise/username-considerations-for-external-authentication) for normalization rules.
+See [Username considerations for external authentication](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/iam-configuration-reference/username-considerations-for-external-authentication) for normalization rules.
 
 ### SCIM Provisioning Lifecycle
 
@@ -737,21 +745,24 @@ gh api orgs/YOUR_ORG/teams \
 **Step 2: Connect the IdP group**
 
 In the GitHub UI:
-1. Navigate to your organization → Teams → Select team
-2. Click "Settings" → "Identity Provider Groups"
-3. Search for and select the IdP group to connect
-4. Save changes
+1. Navigate to your organization → Teams → select the team
+2. At the top of the team page, click **Settings**
+3. Under "Identity Provider Group", select the drop-down menu and pick the IdP group
+4. Click **Save changes**
 
-Or via API:
+(When creating a new team, you can pick the group under "Identity Provider Groups" on the create form instead.) If the team already has members, remove them first; GitHub requires an existing team to be empty before you connect it to an IdP group for the first time.
+
+Or via API. With EMU, use the [external groups endpoints](https://docs.github.com/en/enterprise-cloud@latest/rest/teams/external-groups). The older team-sync `group-mappings` endpoints can't be used with Enterprise Managed Users.
 
 ```bash
-# Connect an IdP group to a team
-# You'll need the group's IdP identifier
-gh api orgs/YOUR_ORG/teams/TEAM_SLUG/team-sync/group-mappings \
+# Find the group's GitHub ID (groups arrive via SCIM from your IdP)
+gh api orgs/YOUR_ORG/external-groups \
+  --jq '.groups[] | {group_id, group_name}'
+
+# Connect the IdP group to a team
+gh api orgs/YOUR_ORG/teams/TEAM_SLUG/external-groups \
   -X PATCH \
-  -f "groups[][group_id]=YOUR_IDP_GROUP_ID" \
-  -f "groups[][group_name]=Your IdP Group Name" \
-  -f "groups[][group_description]=Group description"
+  -F group_id=YOUR_GROUP_ID
 ```
 
 #### Team Structure Planning
@@ -814,11 +825,16 @@ After setup, verify sync is working:
 # List team members (should match IdP group)
 gh api orgs/YOUR_ORG/teams/TEAM_SLUG/members --jq '.[].login'
 
-# Check team sync status
-gh api orgs/YOUR_ORG/teams/TEAM_SLUG/team-sync/group-mappings
+# Check which external group is connected to the team
+gh api orgs/YOUR_ORG/teams/TEAM_SLUG/external-groups
+
+# Check a group's members and connected teams
+gh api orgs/YOUR_ORG/external-group/YOUR_GROUP_ID
 ```
 
-See [Managing team memberships with identity provider groups](https://docs.github.com/en/enterprise-cloud@latest/admin/identity-and-access-management/using-enterprise-managed-users-for-iam/managing-team-memberships-with-identity-provider-groups) for complete documentation.
+Enterprise owners can also review this in the UI: enterprise **Identity provider** → **Groups**, then click a group to see its members and connected teams. Teams that can't sync show an error there.
+
+See [Managing team memberships with identity provider groups](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/provisioning-user-accounts-with-scim/managing-team-memberships-with-identity-provider-groups) for complete documentation.
 
 ---
 
@@ -893,12 +909,12 @@ See [Streaming the audit log for your enterprise](https://docs.github.com/en/ent
 
 #### Enable API Request Event Streaming
 
-By default, audit log streams only include web (UI) events. For complete visibility, you should also enable **API request events**. These capture every REST and GraphQL API call made against your enterprise, which is critical for detecting automated access patterns, identifying misconfigured integrations, and satisfying compliance requirements.
+By default, audit log streams don't include API request events. For better visibility, you should also enable **API request events** (`api.request`). These capture REST and GraphQL calls to security-relevant endpoints for your enterprise and its resources (GitHub notes that not every API request is included), which is critical for detecting automated access patterns, identifying misconfigured integrations, and satisfying compliance requirements.
 
 To enable API request event streaming:
-1. Navigate to your enterprise settings → Audit log → Log streaming
-2. Select your configured stream
-3. Check **Enable API Request Events**
+1. Navigate to your enterprise → **Settings** → **Audit log**
+2. Click the **Settings** tab
+3. Under "API Requests", select **Enable API Request Events** and save
 
 > **⚠️ Warning:** API request events generate significantly more data than web events — often 10-100x more volume depending on your automation footprint. Make sure your streaming destination can handle the increased throughput and that you've budgeted for the additional storage and ingestion costs. Start by enabling it in a test window to gauge volume before committing.
 
@@ -909,8 +925,9 @@ See [Streaming the audit log for your enterprise - API request events](https://d
 By default, GitHub audit log events do not include the source IP address of the actor. For security monitoring, incident response, and compliance, you'll want to enable **IP source disclosure** so that every audit event includes the originating IP address.
 
 To enable source IP disclosure:
-1. Navigate to your enterprise settings → Settings → Authentication security
-2. Under **IP allow list**, enable **Display IP addresses in audit log**
+1. Navigate to your enterprise → **Settings** → **Audit log**
+2. Click the **Settings** tab
+3. Under "Disclose actor IP addresses in audit logs", select **Enable source IP disclosure** and save
 
 Once enabled, your audit log events will include the `actor_ip` field, which is invaluable for:
 - **Incident response**: Correlating suspicious activity with known IP ranges
@@ -955,9 +972,9 @@ See [Enforcing policies for your enterprise](https://docs.github.com/en/enterpri
 
 ### Conditional Access Policies (OIDC)
 
-If you use OIDC with Entra ID, you can enforce certian Conditional Access Policies. OIDC cannot enforce device health/compliance conditions. 
+If you use OIDC with Entra ID, you can enforce certain Conditional Access Policies. OIDC cannot enforce device health/compliance conditions.
 
-See [About support for your IdP's Conditional Access Policy](https://docs.github.com/en/enterprise-cloud@latest/admin/identity-and-access-management/using-enterprise-managed-users-for-iam/about-support-for-your-idps-conditional-access-policy).
+See [About support for your IdP's Conditional Access Policy](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/configuring-authentication-for-enterprise-managed-users/about-support-for-your-idps-conditional-access-policy).
 
 ### Secret Scanning and Push Protection
 
@@ -1057,7 +1074,7 @@ jobs:
           aws-region: us-east-1
 ```
 
-See [About security hardening with OpenID Connect](https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/about-security-hardening-with-openid-connect).
+See [OpenID Connect in GitHub Actions](https://docs.github.com/en/actions/concepts/security/openid-connect).
 
 ### Actions Permissions and Policies
 
@@ -1255,7 +1272,7 @@ Search your audit logs for token usage patterns:
 gh api orgs/YOUR_ORG/audit-log \
   --paginate \
   -X GET \
-  -f phrase='action:oauth_access.create OR action:personal_access_token.create' \
+  -f phrase='action:oauth_access.create OR action:personal_access_token.access_granted OR action:org_credential_authorization.grant' \
   --jq '.[] | {actor: .actor, action: .action, created_at: .created_at}' \
   > token_audit.json
 
@@ -1364,6 +1381,7 @@ curl -s -X POST \
 
 **Using Installation Tokens in GitHub Actions**
 
+{% raw %}
 ```yaml
 # .github/workflows/deploy.yml
 name: Deploy with GitHub App
@@ -1378,9 +1396,9 @@ jobs:
     steps:
       - name: Generate GitHub App Token
         id: app-token
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.APP_ID }}
+          client-id: ${{ vars.APP_CLIENT_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
       
@@ -1398,6 +1416,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 ```
+{% endraw %}
 
 ### Step 4: Set Up Machine Users for Legacy Integrations
 
@@ -1449,15 +1468,9 @@ EMU supports both token types, but fine-grained PATs are strongly recommended:
 
 **Enabling Fine-Grained PAT Controls**
 
-```bash
-# Require approval for fine-grained PATs (recommended)
-gh api orgs/YOUR_ORG \
-  -X PATCH \
-  -f personal_access_token_requests_enabled=true
+There's no REST field for this, so set it in the UI. At the enterprise level, go to **Policies** → **Personal access tokens**; on the **Fine-grained tokens** tab, require administrator approval, and on the **Tokens (classic)** tab, restrict classic PAT access to your organizations. Organization owners get the same options under the org's **Settings** → **Personal access tokens** if the enterprise leaves it up to them. Once approval is on, you can review pending requests with the [`GET /orgs/{org}/personal-access-token-requests`](https://docs.github.com/en/enterprise-cloud@latest/rest/orgs/personal-access-tokens) endpoint.
 
-# Restrict classic PAT access (optional but recommended)
-# This can be done via Enterprise Settings → Policies → Personal access tokens
-```
+See [Setting a personal access token policy for your organization](https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-programmatic-access-to-your-organization/setting-a-personal-access-token-policy-for-your-organization).
 
 **Creating a Fine-Grained PAT**
 
@@ -1476,18 +1489,20 @@ With new tokens created, update all consumers:
 
 **CI/CD Pipelines**
 
+{% raw %}
 ```yaml
 # Before: Using personal PAT stored in org secrets
 env:
   GITHUB_TOKEN: ${{ secrets.DEPLOY_PAT }}
 
 # After: Using GitHub App installation token
-- uses: actions/create-github-app-token@v1
+- uses: actions/create-github-app-token@v3
   id: app-token
   with:
-    app-id: ${{ vars.DEPLOY_APP_ID }}
+    client-id: ${{ vars.DEPLOY_APP_CLIENT_ID }}
     private-key: ${{ secrets.DEPLOY_APP_KEY }}
 ```
+{% endraw %}
 
 **External Systems**
 
@@ -1723,13 +1738,15 @@ After recreating apps, update all places that authenticate:
 
 **GitHub Actions Workflows**
 
+{% raw %}
 ```yaml
 # Update App ID and private key references
-- uses: actions/create-github-app-token@v1
+- uses: actions/create-github-app-token@v3
   with:
-    app-id: ${{ vars.NEW_APP_ID }}  # Updated
+    client-id: ${{ vars.NEW_APP_CLIENT_ID }}  # Updated (app-id still works but is deprecated)
     private-key: ${{ secrets.NEW_APP_PRIVATE_KEY }}  # New key
 ```
+{% endraw %}
 
 **External Services**
 
@@ -1838,6 +1855,7 @@ When migrating existing packages:
 4. **Communicate to consumers**: Internal teams need new registry URLs
 5. **Consider caching**: Set up artifact caching for build performance
 
+{% raw %}
 ```yaml
 # Example: Updated workflow for EMU package publishing
 name: Publish Package
@@ -1865,6 +1883,7 @@ jobs:
           push: true
           tags: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
 ```
+{% endraw %}
 
 ### External Registry Integration
 
@@ -1960,7 +1979,7 @@ EMU enterprises get access to the Security Overview dashboard:
 - Coverage metrics for security features
 - Alert trends over time
 
-See [About the security overview](https://docs.github.com/en/code-security/security-overview/about-the-security-overview).
+See [Security overview](https://docs.github.com/en/code-security/concepts/security-at-scale/security-overview).
 
 ### Private Vulnerability Reporting
 
@@ -2040,11 +2059,15 @@ GitHub provides several tools for migration depending on your source platform.
 - **Bitbucket Server/Data Center 5.14+** to GHEC
 - **GitHub.com** to GHEC
 - **GitHub Enterprise Server 3.4.1+** to GHEC
+- **GitLab** (GitLab.com or maintained self-hosted versions) to GHEC
+- **GHE.com** to a different enterprise on GHE.com
+
+If your EMU enterprise lives on GHE.com (data residency) and your source is GHES 3.17 or later, also look at Enterprise Live Migrations, which GitHub offers as an alternative to GEI for that path.
 
 Key features:
 - Repository-by-repository or organization-by-organization migration
 - Preserves Git history and GitHub metadata (issues, PRs, etc.)
-- Supports dry-run migrations for testing
+- Supports trial migrations you can run as many times as you like before the production run
 - Clear error logging that doesn't block on non-critical issues
 - Users retain ownership of their history
 
@@ -2076,17 +2099,22 @@ See [Reclaiming mannequins for GitHub Enterprise Importer](https://docs.github.c
 
 ### Dry Runs and Rollback Planning
 
-**Always do a dry run first.** GEI supports dry-run migrations that validate everything without actually moving data:
+**Always do a trial run first.** GEI doesn't have a `--dry-run` flag. A trial migration is a real migration into a throwaway target (a scratch org or a temporary repo name) that you validate and then delete. Your source isn't changed, and you can repeat it as many times as you need:
 
 ```bash
-# Dry run a repository migration
+# Trial migration of a repository into a scratch org
 gh gei migrate-repo \
   --github-source-org SOURCE_ORG \
   --source-repo REPO_NAME \
-  --github-target-org TARGET_ORG \
-  --target-repo REPO_NAME \
-  --dry-run
+  --github-target-org TRIAL_TARGET_ORG \
+  --target-repo REPO_NAME-trial \
+  --target-repo-visibility private
+
+# Validate, then clean up before the real run
+gh repo delete TRIAL_TARGET_ORG/REPO_NAME-trial --yes
 ```
+
+For the production run, consider `--lock-source-repo` so nobody pushes to the source mid-migration. See [Overview of a migration between GitHub products](https://docs.github.com/en/migrations/using-github-enterprise-importer/migrating-between-github-products/overview-of-a-migration-between-github-products) for the recommended trial-then-production flow.
 
 **Rollback considerations:**
 
@@ -2375,11 +2403,11 @@ Once all groups have migrated and validated, you can start decommissioning the s
 # Resources and Further Reading
 
 ### Official GitHub Documentation
-- [Choosing an enterprise type for GitHub Enterprise Cloud](https://docs.github.com/en/enterprise-cloud@latest/admin/identity-and-access-management/understanding-iam-for-enterprises/choosing-an-enterprise-type-for-github-enterprise-cloud)
-- [Getting started with Enterprise Managed Users](https://docs.github.com/en/enterprise-cloud@latest/admin/identity-and-access-management/understanding-iam-for-enterprises/getting-started-with-enterprise-managed-users)
+- [Choosing an enterprise type for GitHub Enterprise Cloud](https://docs.github.com/en/enterprise-cloud@latest/admin/concepts/enterprise-fundamentals/choose-an-enterprise-type)
+- [Getting started with Enterprise Managed Users](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/understanding-iam-for-enterprises/getting-started-with-enterprise-managed-users)
 - [Planning your migration to GitHub](https://docs.github.com/en/migrations/overview/planning-your-migration-to-github)
 - [About GitHub Enterprise Importer](https://docs.github.com/en/migrations/using-github-enterprise-importer/understanding-github-enterprise-importer/about-github-enterprise-importer)
-- [Enterprise administrator guides](https://docs.github.com/en/enterprise-cloud@latest/admin/guides)
+- [GitHub Enterprise Cloud administration](https://docs.github.com/en/enterprise-cloud@latest/admin)
 
 ### Migration Tools
 - [GitHub Enterprise Importer CLI](https://github.com/github/gh-gei)
@@ -2389,7 +2417,7 @@ Once all groups have migrated and validated, you can start decommissioning the s
 
 ### Identity Provider Documentation
 - [Entra ID: Configure GitHub EMU for automatic provisioning](https://learn.microsoft.com/entra/identity/saas-apps/github-enterprise-managed-user-provisioning-tutorial)
-- [Okta: GitHub EMU integration](https://help.okta.com/en-us/content/topics/apps/apps-github-emu.htm)
+- [Configuring SCIM provisioning with Okta (GitHub Docs)](https://docs.github.com/en/enterprise-cloud@latest/admin/managing-iam/provisioning-user-accounts-with-scim/configuring-scim-provisioning-with-okta)
 
 ### Support Resources
 - [GitHub Support Portal](https://support.github.com/)
@@ -2414,4 +2442,4 @@ Once all groups have migrated and validated, you can start decommissioning the s
 
 ---
 
-Have questions about your EMU migration? Found something I missed? Reach out or leave a comment below. I'm always happy to help fellow engineers navigate enterprise GitHub.
+*Have questions about your EMU migration? Found something I missed? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo). I'm always happy to help fellow engineers navigate enterprise GitHub.*

@@ -5,6 +5,7 @@ date: 2026-06-12 10:00:00 -0500
 category: Blog
 tags: [git, devops, developer-tools, automation, best-practices]
 excerpt: "Git worktrees let you check out multiple branches simultaneously in separate directories. Here is why you should care and how to actually use them."
+last_updated: 2026-11-25
 ---
 
 You are deep in a feature branch. Tests are passing, code is flowing, and you are in the zone. Then Slack pings: "Hey, can you review this PR? Also, there is a production bug that needs a hotfix." 
@@ -41,10 +42,15 @@ git worktree add ../my-app-hotfix hotfix/login-bug
 # Create a worktree AND a new branch in one shot
 git worktree add ../my-app-experiment -b experiment/new-cache-layer
 
-# Create a worktree from a remote branch
+# Create a worktree from a remote branch (creates a local tracking branch)
 git fetch origin
-git worktree add ../my-app-review origin/coworker/new-api
+git worktree add ../my-app-review coworker/new-api
+
+# Same thing, spelled out explicitly
+git worktree add --track -b coworker/new-api ../my-app-review origin/coworker/new-api
 ```
+
+Note the first form uses the bare branch name, not `origin/coworker/new-api`. If no local `coworker/new-api` exists but exactly one remote has it, Git [creates a local branch that tracks it](https://git-scm.com/docs/git-worktree#Documentation/git-worktree.txt-addpathcommit-ish). If you pass `origin/coworker/new-api` directly, you get a detached HEAD instead, which is fine for a quick look but annoying the moment you want to commit or pull.
 
 The first argument is the **path** for the new directory. The second is the **branch** to check out. That is it.
 
@@ -139,11 +145,27 @@ git worktree add ../my-app-task-1 -b agent/add-tests
 git worktree add ../my-app-task-2 -b agent/refactor-api
 git worktree add ../my-app-task-3 -b agent/update-docs
 
-# Point your AI tool at each worktree (in separate terminals or containers)
-cd ../my-app-task-1 && copilot --autopilot -p "Write tests for the auth module"
-cd ../my-app-task-2 && copilot --autopilot -p "Refactor the API layer to use middleware"
-cd ../my-app-task-3 && copilot --autopilot -p "Add JSDoc to all exported functions"
+# Point your AI tool at each worktree, one terminal per worktree
+cd ../my-app-task-1 && copilot   # then: "Write tests for the auth module"
+cd ../my-app-task-2 && copilot   # then: "Refactor the API layer to use middleware"
+cd ../my-app-task-3 && copilot   # then: "Add JSDoc to all exported functions"
 ```
+
+Interactive sessions are the default for a reason: Copilot CLI asks before it edits files or runs shell commands, and you approve each one (or approve a command for the rest of the session). Each worktree gets its own session, so you can review three streams of work without any of them touching your main checkout.
+
+If you deliberately want unattended runs, `-p` (non-interactive) mode can't stop to ask, so it denies any tool call you haven't pre-approved. Grant only what the task needs, using the same patterns as the [programmatic usage docs](https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/run-cli-programmatically):
+
+```bash
+# Unattended: allow file writes and npm/npx only, and explicitly block pushes
+(cd ../my-app-task-1 && copilot -p "Write tests for the auth module" \
+  --allow-tool='write, shell(npm:*), shell(npx:*)' --deny-tool='shell(git push)')
+
+# Docs-only task: file writes, no shell commands at all
+(cd ../my-app-task-3 && copilot -p "Add JSDoc to all exported functions" \
+  --allow-tool='write')
+```
+
+`--allow-all-tools` also exists, and it lets the agent run any shell command and edit any file it can reach without asking. GitHub's docs recommend avoiding it (and the even broader `--allow-all`) unless you're in a sandbox, such as a disposable container or VM. A separate worktree limits which branch the agent edits, but it is not a security boundary: the agent still runs as you, with your credentials, network access, and the rest of your filesystem. Deny rules win over allow rules, so keep a `--deny-tool` for anything you never want automated, like `git push`.
 
 Three agents, three branches, zero conflicts.
 
@@ -261,3 +283,7 @@ Git worktrees solve a simple problem: **you need to be on multiple branches at t
 - **Push branches and open PRs** for anything you want reviewed before merging.
 
 Worktrees have been in git since version 2.5 (2015) and most developers have never heard of them. That changes today.
+
+---
+
+*Using worktrees to juggle reviews, fixes, or AI agents? Share your workflow on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

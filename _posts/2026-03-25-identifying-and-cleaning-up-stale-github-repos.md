@@ -5,6 +5,7 @@ date:   2026-03-25 10:00:00 -0500
 category: Blog
 tags: [github, devops, automation, github-actions, api, best-practices]
 excerpt: "A practical guide to auditing thousands of GitHub repositories, identifying what's truly stale, and safely archiving or cleaning up the ones you no longer need."
+last_updated: 2026-12-11
 ---
 
 Stale repositories are the code equivalent of that pile of boxes in the corner of your garage. You haven't touched them in years, but getting rid of them feels like work, so they just... sit there. The problem is that in GitHub, those boxes accumulate license seats, storage costs, security scanning noise, and cognitive overhead for your entire engineering team.
@@ -66,7 +67,9 @@ while true; do
 done
 ```
 
-> **Token scopes required:** `repo` for private repos, or `public_repo` for public only. Fine-grained tokens need `read:org` and `Contents: Read` permissions.
+> **Token scopes required:** For a classic PAT, `repo` for private and internal repos, or `public_repo` for public only. For a [fine-grained PAT](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens) (or GitHub App), grant the org's repositories **Metadata: Read** to list repos, **Issues: Read** for issue activity, and **Administration: Read** for the traffic endpoints below. The archive, transfer, and delete steps later in this post need **Administration: Read and write**, and stamping custom property values needs **Custom properties: Read and write**. Keep the read-only audit token and the destructive cleanup token separate.
+>
+> **API version:** The examples use `X-GitHub-Api-Version: 2022-11-28`, which is still supported. The newer [`2026-03-10`](https://docs.github.com/en/rest/about-the-rest-api/api-versions) version is available and none of its [breaking changes](https://docs.github.com/en/rest/about-the-rest-api/breaking-changes) affect the fields this post relies on (`pushed_at`, `archived`, `open_issues_count`, `visibility`), so you can bump the header when you're ready. Each version is supported for at least 24 months after its successor ships.
 
 This gives you a CSV you can load into a spreadsheet or pipe into further processing.
 
@@ -176,14 +179,15 @@ curl -s \
 
 If this returns a `404`, Pages isn't enabled. If it returns a `status` of `built`, there's a live site. At that point, treat the repo as a **manual review** item regardless of code activity. Check with the owning team, look at any analytics the site may have (Google Analytics, Plausible, etc.), and verify whether anyone depends on the URL before archiving.
 
-> **Note:** Archiving a repo with GitHub Pages enabled will take the site offline. GitHub will stop serving the Pages content. If there are inbound links, SEO value, or users depending on that URL, that's a real impact - not just a housekeeping decision.
+> **Note:** Don't assume archiving a repo unpublishes its GitHub Pages site. GitHub's archiving docs list what becomes read-only but say nothing about Pages, so check the site's publishing status with the `pages` API call above (and by loading the URL) before and after you archive. If the site should go away, [unpublish it](https://docs.github.com/en/pages/getting-started-with-github-pages/unpublishing-a-github-pages-site) explicitly before archiving, while settings are still editable. If it should stay, remember an archived repo is read-only, so nobody can fix stale content (an expired security contact, a broken install script) without unarchiving first. Transferring the repo to another org changes the Pages URL, and deleting it takes the site down, so either of those is a real impact on inbound links and SEO, not just a housekeeping decision.
 
 **Audit log events for Pages:** `repo.pages_create` fires when a Pages site is enabled on a repo, `repo.pages_destroy` when it's deleted, and `repo.pages_source` when the source branch or folder is changed. If you're streaming audit logs, you can build a real-time inventory of Pages-enabled repos by watching for `repo.pages_create` events - and automatically flag any future new repos that enable Pages for heightened staleness review.
 
 ## Step 3: Automate the Audit as a GitHub Actions Workflow
 
-The best audits run automatically. Here's a workflow that generates a stale repo report on a schedule and opens an issue (or comments on an existing one) with the findings:
+The best audits run automatically. Here's a workflow that generates a stale repo report on a schedule and opens a tracking issue with the findings:
 
+{% raw %}
 ```yaml
 # .github/workflows/stale-repo-audit.yml
 name: Stale Repository Audit
@@ -202,54 +206,65 @@ jobs:
       - name: Identify stale repos
         id: find-stale
         env:
+          # Fine-grained PAT or GitHub App token with Metadata: read and Issues: read on all org repos
           GH_TOKEN: ${{ secrets.ORG_READ_TOKEN }}
           ORG: ${{ vars.ORG_NAME }}
         run: |
           CUTOFF=$(date -d "12 months ago" --iso-8601)
-          
-          # Pull all repos, filter to non-archived, pushed before cutoff
+
+          # Pull all repos, filter to non-archived, pushed before cutoff.
+          # One line per repo: name|last_push|open_issues|visibility
           gh api \
             --paginate \
-            "/orgs/$ORG/repos?sort=pushed&direction=asc" \
+            "/orgs/$ORG/repos?sort=pushed&direction=asc&per_page=100" \
             --jq ".[] | select(.archived == false) | select(.pushed_at < \"$CUTOFF\") | \
-                  \"\(.name) | Last push: \(.pushed_at | split(\"T\")[0]) | Open issues: \(.open_issues_count) | \(.visibility)\"" \
+                  [.name, (.pushed_at | split(\"T\")[0]), (.open_issues_count | tostring), .visibility] | join(\"|\")" \
             > stale_repos.txt
-          
+
           # Enrich with last issue activity (updated_at, not open count)
-          while IFS='|' read -r name rest; do
-            name=$(echo "$name" | xargs)
+          while IFS='|' read -r name pushed issues vis; do
             LAST_ISSUE=$(gh api "/repos/$ORG/$name/issues?state=all&sort=updated&direction=desc&per_page=1" \
-              --jq '.[0].updated_at // "none"' 2>/dev/null)
-            echo "$name |$rest| Last issue activity: $LAST_ISSUE"
+              --jq '.[0].updated_at // "none"' 2>/dev/null || echo "unknown")
+            echo "$name|$pushed|$issues|$vis|${LAST_ISSUE%%T*}"
           done < stale_repos.txt > stale_repos_enriched.txt
           mv stale_repos_enriched.txt stale_repos.txt
-          
-          COUNT=$(wc -l < stale_repos.txt)
+
+          COUNT=$(wc -l < stale_repos.txt | tr -d ' ')
           echo "count=$COUNT" >> "$GITHUB_OUTPUT"
 
-      - name: Create or update tracking issue
+      - name: Create tracking issue
         if: steps.find-stale.outputs.count > 0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COUNT: ${{ steps.find-stale.outputs.count }}
         run: |
-          COUNT=${{ steps.find-stale.outputs.count }}
-          BODY="## Stale Repository Report - $(date +%Y-%m-%d)\n\n"
-          BODY+="Found **$COUNT** repos with no pushes in the last 12 months:\n\n"
-          BODY+="| Repo | Last Push | Open Issues | Visibility |\n"
-          BODY+="|------|-----------|-------------|------------|\n"
-          
-          while IFS='|' read -r name pushed issues vis; do
-            BODY+="| $name |$pushed |$issues |$vis |\n"
-          done < stale_repos.txt
-          
-          BODY+="\n\nAction required: Review each repo and either archive or confirm it should remain active."
-          
-          echo -e "$BODY" | gh issue create \
+          {
+            echo "## Stale Repository Report - $(date +%Y-%m-%d)"
+            echo
+            echo "Found **$COUNT** repos with no pushes in the last 12 months:"
+            echo
+            echo "| Repo | Last Push | Open Issues | Visibility | Last Issue Activity |"
+            echo "|------|-----------|-------------|------------|---------------------|"
+            while IFS='|' read -r name pushed issues vis last_issue; do
+              echo "| $name | $pushed | $issues | $vis | $last_issue |"
+            done < stale_repos.txt
+            echo
+            echo "Action required: Review each repo and either archive or confirm it should remain active."
+          } > report.md
+
+          # --force makes this idempotent: creates the label or updates it if it already exists
+          gh label create maintenance --repo "$GITHUB_REPOSITORY" \
+            --color FBCA04 --description "Housekeeping and cleanup" --force
+
+          gh issue create \
             --repo "$GITHUB_REPOSITORY" \
             --title "Stale Repo Audit: $COUNT repos need review ($(date +%Y-%m))" \
             --label "maintenance" \
-            --body-file -
+            --body-file report.md
 ```
+{% endraw %}
+
+The default `GITHUB_TOKEN` is scoped to the repo running the workflow, so it can't see the rest of your org. That's why the discovery step uses a separate `ORG_READ_TOKEN` (ideally a GitHub App installation token, or a fine-grained PAT owned by the org) while issue creation stays on the built-in token. Note that `open_issues_count` includes open pull requests, which is fine for a staleness signal but worth knowing before you quote it in a report.
 
 Every month, you get a fresh issue with the current state of your org. No more mystery repos.
 
@@ -266,7 +281,7 @@ Once you have your list, don't just archive everything blindly. Run it through y
 | Unknown - original owner left | Assign a new owner for review |
 | Has known consumers (package, API) | Check dependents before archiving |
 
-**Pro tip:** Before taking action on anything, use the [dependents graph](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/exploring-the-dependencies-of-a-repository) to see if other repos depend on the one you're considering cleaning up.
+**Pro tip:** Before taking action, check for downstream consumers. GitHub's [dependency graph](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-graph) can show dependents for public repositories. For private repositories, check package downloads, workflow references, and your internal service catalog rather than treating an empty graph as proof nobody depends on the repository.
 
 ## Step 5: Archive via the API
 
@@ -384,7 +399,7 @@ curl -X DELETE \
   "https://api.github.com/repos/$ORG/$REPO"
 ```
 
-Note that deleting repos requires the `delete_repo` OAuth scope, or admin permissions on the org. If you transferred to an archive org first, run the delete script against that org, not the source.
+Note that deleting repos requires the `delete_repo` scope on a classic PAT (or **Administration: Read and write** on a fine-grained PAT or GitHub App), plus admin access to the repo. Org owners can also restrict repo deletion to owners only, in which case a repo admin's token won't be enough. If you transferred to an archive org first, run the delete script against that org, not the source.
 
 **Audit log event:** `repo.destroy` fires when a repo is permanently deleted. This is your paper trail - make sure your audit log stream is capturing this event before you run any bulk delete scripts. If a delete goes wrong, `repo.destroy` is what you'll search for first.
 
@@ -475,3 +490,7 @@ That's how you stop the boxes from piling up.
 - [GitHub CLI (`gh`) documentation](https://cli.github.com/manual/)
 - [Audit log events for your organization](https://docs.github.com/en/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/audit-log-events-for-your-organization)
 - [Streaming the audit log](https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/streaming-the-audit-log-for-your-enterprise)
+
+---
+
+*How does your team handle stale repositories? Share your cleanup lessons on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

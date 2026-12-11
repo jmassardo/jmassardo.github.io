@@ -5,6 +5,7 @@ date: 2026-04-20 10:00:00 -0500
 category: Blog
 tags: [metrics, devops, engineering, leadership, productivity, value, roi, best-practices]
 excerpt: "Forget 'developer productivity.' Forget ROI theater. Every metric worth tracking answers one of three simple questions: Are we shipping faster? Safer? Cheaper? That's it. That's the whole framework."
+last_updated: 2026-11-25
 ---
 
 You've probably heard me say "metrics that matter" more than once. If you've been following along, you know I have [strong opinions about what most teams get wrong]({% post_url 2026-01-19-youre-measuring-it-wrong %}), [a collection of autopsies on metrics that actively mislead]({% post_url 2026-01-21-the-lies-your-metrics-tell %}), and [a practical framework for what to measure instead]({% post_url 2026-01-23-metrics-that-actually-matter %}). Today I want to zoom out even further.
@@ -17,7 +18,7 @@ So let me give you the version you can write on a sticky note and put on your mo
 
 Every time a new buzzword hits the circuit - "developer productivity," "engineering ROI," "velocity" - someone inevitably asks: "How do we measure it?" And then we spend six months building dashboards that measure things no executive actually cares about.
 
-Let me be blunt. The business doesn't care about your deployment frequency score. They don't care that your DORA metrics are in the "Elite" tier. They care about one thing: **does what you're doing make the business more competitive?**
+Let me be blunt. The business doesn't care about your deployment frequency score. They don't care that your DORA metrics are in the "Elite" tier (or, since the [2025 DORA report](https://cloud.google.com/blog/products/ai-machine-learning/announcing-the-2025-dora-report) describes teams using seven archetypes, that you landed in "Harmonious high achievers"). They care about one thing: **does what you're doing make the business more competitive?**
 
 That's it. That's value. That's ROI. That's productivity. Whichever word is trending this quarter, strip away the jargon and you're left with the same question: **how does what you're doing affect the business?**
 
@@ -212,3 +213,7 @@ If a metric doesn't connect to one of those three outcomes, it's not a business 
 5. Review quarterly. Metrics decay. What mattered six months ago might not matter today.
 
 The goal was never to have a great dashboard. The goal was to ship great software, reliably, without wasting the company's money. Measure that.
+
+---
+
+*Which metrics actually help your team make decisions? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*
