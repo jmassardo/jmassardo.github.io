@@ -283,6 +283,6 @@ We have data collection and a dashboard. But nobody's going to stare at charts e
 
 Full source code: [**jmassardo/copilot-metrics-dashboard**](https://github.com/jmassardo/copilot-metrics-dashboard)
 
-## Closing
+---
 
 *Have questions about building developer productivity dashboards? Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

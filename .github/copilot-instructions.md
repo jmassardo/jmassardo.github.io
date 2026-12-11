@@ -34,6 +34,7 @@ excerpt: "Brief summary of the post content"
 - **Images**: Store in `/public/img/` and reference as `/public/img/filename.png`
 
 ## Key Patterns
+- Default to Mermaid for charts and diagrams, using fenced `mermaid` code blocks rather than ASCII art.
 - Use descriptive filenames with hyphens (not underscores) for posts
 - Include code examples with proper syntax highlighting
 - Link to official documentation when citing external sources

@@ -5,6 +5,7 @@ date:   2026-04-28 10:00:00 -0500
 category: Blog
 tags: [ubiquiti, devops, automation, security, solar, off-grid, home-assistant, raspberry-pi, mqtt]
 excerpt: "A practical build guide for a solar-powered roadside camera relay using Ubiquiti gear, proper solar components, and a Raspberry Pi monitoring stack publishing to Home Assistant via MQTT."
+last_updated: 2026-11-25
 ---
 
 I live out on a dead-end country road. Most days it is quiet, and that is exactly why we like it. The downside is that quiet roads attract people who assume nobody is watching. We started seeing trash dumping, roadside drinking, and other late-night nonsense at the end of the road.
@@ -185,7 +186,7 @@ References:
 - [Home Assistant MQTT Integration](https://www.home-assistant.io/integrations/mqtt/)
 - [Home Assistant Automations](https://www.home-assistant.io/docs/automation/)
 - [Bleak BLE library](https://bleak.readthedocs.io/)
-- [paho-mqtt](https://eclipse.dev/paho/index.php?page=clients/python/index.php)
+- [paho-mqtt](https://eclipse.dev/paho/files/paho.mqtt.python/html/)
 
 ## Lightning and Surge Protection
 
@@ -215,3 +216,7 @@ Here is your action plan if you are building something similar:
 8. Treat surge and grounding as core design requirements.
 
 Together, those choices gave us a system that is boring in the best possible way: it stays up, records reliably, and tells us exactly when it needs attention - before it silently fails.
+
+---
+
+*Building an off-grid system of your own? I'd love to hear what worked and what didn't. Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

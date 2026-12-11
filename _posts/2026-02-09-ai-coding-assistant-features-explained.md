@@ -2,6 +2,7 @@
 layout: post
 title: "AI Coding Assistants: A Field Guide to Prompts, Agents, Instructions, and All That Jazz"
 date: 2026-02-09 10:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [ai, coding, devops, github-copilot, cursor, claude, chatgpt, tools, productivity]
 excerpt: "AI coding assistants have evolved from simple autocomplete to complex systems with prompts, agents, instructions, skills, and MCP servers. Here's what each feature actually does and when you should (and shouldn't) use them."
@@ -12,6 +13,8 @@ If you've tried to use an AI coding assistant lately, you've probably noticed th
 I spend a lot of time helping engineers get the most out of these tools, and the number one question I hear is: "When do I use *this* thing versus *that* thing?" Fair question. The terminology varies between tools, the features overlap in confusing ways, and the documentation assumes you already know what you're doing.
 
 Let's fix that.
+
+> **Updated November 2026:** This landscape moved fast, so I refreshed the tool comparisons. The big changes: Windsurf is now [Devin Desktop](https://devin.ai/blog/windsurf-is-now-devin-desktop) (Cascade's successor is Devin Local, and config moved to `.devin/`), [Amazon Q Developer's IDE plugins reach end of support on April 30, 2027](https://aws.amazon.com/blogs/devops/amazon-q-developer-end-of-support-announcement/) with Kiro as the replacement, ChatGPT supports [custom MCP servers](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) and OpenAI's Codex covers the terminal, Cursor and Claude Code both moved reusable commands into skills, and VS Code prompt files only run in the deprecated Local harness. Skills went from "emerging" to supported nearly everywhere.
 
 ## The Core Concepts
 
@@ -43,13 +46,13 @@ Before we dive into specific tools, let's establish a common vocabulary. These c
 | Tool | How Instructions Work | Scope Options |
 |------|----------------------|---------------|
 | **GitHub Copilot** | Markdown files in your repo (`.github/copilot-instructions.md` for always-on, `*.instructions.md` for pattern-matched) | Global, workspace, or file-pattern based |
-| **Cursor** | Rules files (`.cursor/rules`) with global and project-level options | Global settings or project-specific |
-| **Claude (web)** | Project instructions defined per project workspace | Per-project only |
-| **ChatGPT** | Custom instructions in settings, or baked into Custom GPTs | Account-wide or per-GPT |
-| **Windsurf** | Rules in `.windsurfrules` or global settings | Global or workspace |
-| **Amazon Q** | Limited; primarily through prompts | Minimal persistent customization |
+| **Cursor** | Rules files (`.cursor/rules/*.mdc` with frontmatter) plus `AGENTS.md` | User rules, project rules, or file-pattern based |
+| **Claude** | Project instructions on claude.ai; `CLAUDE.md` files for Claude Code | Per-project (web), or user/project/directory (Claude Code) |
+| **ChatGPT / Codex** | Custom instructions in settings, project instructions, or Custom GPTs; `AGENTS.md` for Codex | Account-wide, per-project, or per-repo (Codex) |
+| **Windsurf (now Devin Desktop)** | Rules in `.devin/rules/*.md` or `AGENTS.md` (legacy `.windsurf/rules/` and `.windsurfrules` still load) | Global, workspace, or glob-based |
+| **Amazon Q** | Project rules in `.amazonq/rules/*.md` (Kiro uses steering files) | Per-project |
 
-Copilot's file-based approach means your instructions live in version control with your code. Team members get the same instructions automatically. Claude and ChatGPT store instructions in the cloud, which is convenient for individuals but harder to share.
+File-based approaches (Copilot, Cursor, Claude Code, Codex, Devin Desktop) mean your instructions live in version control with your code. Team members get the same instructions automatically. `AGENTS.md` is increasingly read across tools, which makes one shared file practical. The Claude and ChatGPT web apps store instructions in the cloud, which is convenient for individuals but harder to share.
 
 ### Prompt Files / Reusable Prompts
 
@@ -65,13 +68,13 @@ Copilot's file-based approach means your instructions live in version control wi
 
 | Tool | Reusable Prompt Feature | How to Invoke |
 |------|------------------------|---------------|
-| **GitHub Copilot** | Prompt files (`.github/prompts/*.prompt.md`) | Type `/` to see available prompts |
-| **Cursor** | Notepads (saved prompts in composer) | Reference from notepad panel |
-| **Claude (web)** | Not directly supported; copy/paste from project knowledge | Manual |
-| **ChatGPT** | Custom GPTs with predefined behavior | Select the GPT before chatting |
-| **Windsurf** | Workflows (triggered prompt sequences) | Via command palette or triggers |
+| **GitHub Copilot** | Skills (`.github/skills/<name>/SKILL.md`); legacy prompt files (`.github/prompts/*.prompt.md`) | Type `/` to see available skills and prompts |
+| **Cursor** | Skills (`.cursor/skills/`); legacy `.cursor/commands/` | Type `/` in Agent |
+| **Claude Code** | Skills (`.claude/skills/<name>/SKILL.md`); `.claude/commands/` still works | Type `/skill-name` |
+| **ChatGPT / Codex** | Custom GPTs in ChatGPT; skills in Codex | Select the GPT, or invoke the skill |
+| **Windsurf (now Devin Desktop)** | Workflows (`.devin/workflows/`) | Type `/workflow-name` (manual only) |
 
-If you want to share prompt templates with your team via git, Copilot's approach wins. If you want to share with non-developers or the public, Custom GPTs are more accessible.
+If you want to share prompt templates with your team via git, the file-based tools all handle it now. One Copilot-specific heads-up: in VS Code, [prompt files only run in the Local harness](https://code.visualstudio.com/docs/agent-customization/prompt-files), which is deprecated and scheduled for removal in February 2027. VS Code's guidance is to convert prompt files to skills. Cursor ships a built-in `/migrate-to-skills` for its commands, and Claude Code merged custom commands into skills. If you want to share with non-developers or the public, Custom GPTs are more accessible.
 
 ### Agents / Agent Mode
 
@@ -90,14 +93,14 @@ If you want to share prompt templates with your team via git, Copilot's approach
 
 | Tool | Agent Capabilities | Terminal Access | File Creation | Review Model |
 |------|-------------------|-----------------|---------------|--------------|
-| **GitHub Copilot** | Full agent mode with tool use | Yes | Yes | Inline diff review |
-| **Cursor** | Composer with agentic features | Yes | Yes | Checkpoint-based review |
+| **GitHub Copilot** | Agent mode in the IDE, Copilot CLI, and Copilot cloud agent (works in the background and opens a PR) | Yes | Yes | Inline diff review or PR review |
+| **Cursor** | Agent (plus CLI and Cloud Agents) | Yes | Yes | Checkpoint-based review |
 | **Claude Code** | CLI/IDE agent with autonomy controls | Yes | Yes | Approval prompts |
-| **Windsurf** | Cascade (multi-file agent) | Yes | Yes | Step-by-step or auto |
-| **Amazon Q** | Feature development agent | Limited | Yes | Inline review |
-| **ChatGPT** | Canvas for iterative editing | No (code interpreter only) | In sandbox only | Conversational |
+| **Windsurf (now Devin Desktop)** | Devin Local (successor to Cascade), plus cloud Devin agents | Yes | Yes | Step-by-step or auto |
+| **Amazon Q** | Agentic chat in the IDE (CLI now Kiro CLI) | Yes | Yes | Inline review |
+| **ChatGPT / Codex** | Canvas in ChatGPT; Codex CLI, IDE extension, and cloud agent | Codex: Yes. ChatGPT: sandbox only | Codex: Yes | Conversational or diff/PR |
 
-IDE-integrated agents (Copilot, Cursor, Windsurf) can actually run your code, execute tests, and modify your real filesystem. ChatGPT's agent capabilities are sandboxed. For real development work, you want an IDE-integrated agent.
+IDE and terminal agents (Copilot, Cursor, Claude Code, Codex, Devin Desktop) can actually run your code, execute tests, and modify your real filesystem. ChatGPT's in-chat code execution is sandboxed. For real development work, you want an agent that runs where your code lives, or a cloud agent that hands you a pull request to review.
 
 ### Skills
 
@@ -109,7 +112,7 @@ IDE-integrated agents (Copilot, Cursor, Windsurf) can actually run your code, ex
 | Sharing capabilities across projects or teams |
 | When you need more than just instructions, you need examples and scripts too |
 
-**Note:** This is a newer concept and not universally available across all tools yet, but it's where the industry is heading.
+**Note:** When I first wrote this, skills were still emerging. They're now an open format (a folder with a `SKILL.md` plus optional scripts and resources) supported by [GitHub Copilot](https://docs.github.com/en/copilot/concepts/customizations/agent-skills), [Claude Code](https://code.claude.com/docs/en/skills), [Cursor](https://cursor.com/docs/skills), Codex, and Devin Desktop. Many tools also read the shared `.agents/skills/` location, so one skill can work across assistants.
 
 ### MCP (Model Context Protocol) Servers
 
@@ -126,14 +129,14 @@ IDE-integrated agents (Copilot, Cursor, Windsurf) can actually run your code, ex
 
 | Tool | MCP Support | Built-in Integrations |
 |------|-------------|----------------------|
-| **GitHub Copilot** | Yes, configure in VS Code settings | GitHub (issues, PRs, Actions) |
+| **GitHub Copilot** | Yes: `.mcp.json` in the workspace for VS Code's Copilot harness, or `/mcp add` in a CLI session; [enterprise-managed allowlists](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-mcp-usage/configure-enterprise-allowlist) depend on the client and session type | GitHub MCP server (issues, PRs, Actions) |
 | **Cursor** | Yes | Docs indexing, various MCPs |
-| **Claude** | Yes (desktop app, Claude Code) | File system, various community MCPs |
-| **ChatGPT** | No native MCP; uses plugins/actions | Various first-party integrations |
-| **Windsurf** | Yes | Limited built-in |
-| **Amazon Q** | No | AWS services (native integration) |
+| **Claude** | Yes (claude.ai connectors, desktop app, Claude Code) | Anthropic connector directory |
+| **ChatGPT / Codex** | Yes: remote MCP apps in developer mode (full read/write on Business and Enterprise/Edu; read/fetch on Pro), and MCP in Codex | Various first-party apps |
+| **Windsurf (now Devin Desktop)** | Yes (`.devin/mcp_config.json`) | Limited built-in |
+| **Amazon Q** | Yes (IDE; Kiro CLI) | AWS services (native integration) |
 
-Copilot, Cursor, and Claude are betting on MCP as an open standard. ChatGPT uses its own plugin/action system. If you're all-in on AWS, Amazon Q's native integration might be simpler than configuring MCP servers.
+MCP won. Every tool on this list supports it now, including ChatGPT, whose [Apps SDK](https://help.openai.com/en/articles/12515353-building-with-the-apps-sdk) is built on MCP. The differences are in governance: who can add servers, whether an admin can restrict them to an approved list, and whether local (stdio) servers are allowed. If you're all-in on AWS, plan your move from Amazon Q to Kiro, which keeps MCP support.
 
 ### Custom Agents / Personas
 
@@ -158,24 +161,24 @@ Copilot, Cursor, and Claude are betting on MCP as an open standard. ChatGPT uses
 
 | Tool | Codebase Indexing | Context Sources |
 |------|-------------------|------------------|
-| **GitHub Copilot** | Workspace indexing, symbol understanding | Open files, workspace, git |
+| **GitHub Copilot** | Workspace indexing (local and GitHub remote indexes), symbol understanding | Open files, workspace search, git, GitHub repos |
 | **Cursor** | Deep codebase indexing (explicit) | Full repo, docs, web |
 | **Claude** | Project knowledge uploads | Uploaded files, project instructions |
 | **ChatGPT** | Memory across conversations | Conversation history, uploaded files |
-| **Windsurf** | Codebase indexing | Open files, indexed repo |
+| **Windsurf (now Devin Desktop)** | Codebase indexing | Open files, indexed repo |
 | **Amazon Q** | Workspace understanding | Open files, AWS resources |
 
-Cursor explicitly indexes your entire codebase and lets you reference it. Copilot relies more on what's open or explicitly referenced. Claude requires you to upload files to project knowledge. For large codebases where you want the AI to "just know" about distant files, explicit indexing matters.
+Cursor explicitly indexes your entire codebase and lets you reference it. Copilot's agents search the workspace with local and [remote indexes](https://code.visualstudio.com/docs/agents/reference/workspace-context), so they reach beyond open files, though explicit references still help. Claude requires you to upload files to project knowledge. For large codebases where you want the AI to "just know" about distant files, explicit indexing matters.
 
 ## Quick Reference: Where to Find Each Feature
 
-| Feature | Copilot | Cursor | Claude | ChatGPT | Windsurf | Amazon Q |
+| Feature | Copilot | Cursor | Claude | ChatGPT / Codex | Windsurf (Devin Desktop) | Amazon Q |
 |---------|---------|--------|--------|---------|----------|----------|
-| Custom instructions | `.github/copilot-instructions.md` | `.cursor/rules` | Project settings | Account settings | `.windsurfrules` | N/A |
-| Reusable prompts | `.github/prompts/` | Notepads | N/A | Custom GPTs | Workflows | N/A |
-| Agent mode | Chat panel (Agent) | Composer | Claude Code | Canvas | Cascade | Chat |
-| MCP servers | VS Code settings | Settings | Desktop app | N/A | Settings | N/A |
-| Model switching | Model picker | Model dropdown | Limited | Limited | Model picker | Limited |
+| Custom instructions | `.github/copilot-instructions.md` or `AGENTS.md` | `.cursor/rules/*.mdc` or `AGENTS.md` | Project settings or `CLAUDE.md` | Account/project settings or `AGENTS.md` | `.devin/rules/` or `AGENTS.md` | `.amazonq/rules/` |
+| Reusable prompts | `.github/skills/` (prompt files are legacy) | `.cursor/skills/` | `.claude/skills/` | Custom GPTs or Codex skills | `.devin/workflows/` | N/A |
+| Agent mode | Agent, Copilot CLI, cloud agent | Agent, CLI, Cloud Agents | Claude Code | Codex | Devin Local | Chat (Kiro going forward) |
+| MCP servers | `.mcp.json` (VS Code Copilot harness) / `copilot mcp` (CLI) | `mcp.json` | Connectors or `claude mcp add` | Developer mode apps | `.devin/mcp_config.json` | IDE settings |
+| Model switching | Model picker (or Auto) | Model dropdown | Model picker | Model picker | Model picker | Limited |
 
 ## Decision Framework: When to Use What
 

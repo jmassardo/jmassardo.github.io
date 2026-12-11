@@ -2,6 +2,7 @@
 layout: post
 title: "You're Measuring It Wrong"
 date: 2026-01-19 10:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [engineering, metrics, dora, space, productivity, leadership, devops, hot-take]
 excerpt: "Your DORA metrics are being gamed. Your SPACE framework is being misused. And that developer productivity dashboard? It's probably making things worse. Here's the uncomfortable truth about measuring engineering productivity."
@@ -17,7 +18,7 @@ Let me explain.
 
 ## The Great Metrics Heist
 
-Here's what happened: smart researchers developed thoughtful frameworks for understanding engineering performance. DORA gave us deployment frequency, lead time, change failure rate, and MTTR. SPACE gave us a multidimensional view of satisfaction, performance, activity, communication, and efficiency.
+Here's what happened: smart researchers developed thoughtful frameworks for understanding engineering performance. [DORA's five metrics](https://dora.dev/guides/dora-metrics/) group change lead time, deployment frequency, and failed deployment recovery time under throughput, and change fail rate and deployment rework rate under instability. [SPACE](https://queue.acm.org/detail.cfm?id=3454124) gave us a multidimensional view of satisfaction and well-being, performance, activity, communication and collaboration, and efficiency and flow.
 
 Then executives got hold of these frameworks and did what executives do: they turned them into KPIs, put them on dashboards, and started holding people accountable to the numbers.
 
@@ -55,9 +56,9 @@ I've seen teams with a 0% change failure rate that have incidents every week. Ho
 
 Deploy code that breaks things? That's a change failure. Deploy code that works fine but exposes a pre-existing bug? Well, that's not really a *change* failure, is it?
 
-### MTTR: The Fast-Close Special
+### Failed Deployment Recovery Time: The Fast-Close Special
 
-Mean Time to Recovery is supposed to measure how quickly you restore service. But what it often measures is how quickly you can mark an incident as resolved.
+Failed deployment recovery time measures how long it takes to recover when a deployment fails and needs immediate intervention. It isn't a clock for every incident. But even with that tighter definition, you can still game it by marking a deployment incident resolved too early.
 
 Apply a quick workaround? Close the incident. Root cause still unknown? That's a problem for the post-mortem. Post-mortem never happens? Well, that's not tracked in MTTR.
 
@@ -71,7 +72,7 @@ So naturally, organizations took this thoughtful, nuanced framework and reduced 
 
 "Satisfaction" becomes an annual survey score. "Activity" becomes commit counts. "Efficiency" becomes story points per sprint. The whole point of SPACE was to avoid exactly this kind of reductionism, and we did it anyway.
 
-The original SPACE paper literally says "these dimensions should be used together" and "individual metrics can be misleading." But that doesn't fit on a quarterly business review slide, so here we are.
+The original SPACE paper warns against reducing productivity to one metric or dimension. But that doesn't fit on a quarterly business review slide, so here we are.
 
 ## The Developer Productivity Platform Problem
 
@@ -161,6 +162,8 @@ Look, I know I just spent 1,500 words telling you everything is broken. Here's s
 ---
 
 *This is Part 1 of a three-part series on engineering metrics. Next up: [The Lies Your Metrics Tell]({% post_url 2026-01-21-the-lies-your-metrics-tell %}) where we dissect exactly how common metrics fail and what signals might actually be useful. Then: [Metrics That Actually Matter]({% post_url 2026-01-23-metrics-that-actually-matter %}) where we build a framework for measurements that inform without misleading.*
+
+---
 
 *Did this post make you uncomfortable? Good. That means it's working. Have thoughts, counterarguments, or your own horror stories about metrics gone wrong? I'd love to hear them. Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo). And if you're a vendor selling a developer productivity platform, my DMs are open, but bring data, not just demos.*
 

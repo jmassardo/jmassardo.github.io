@@ -2,6 +2,7 @@
 layout: post
 title: "GitHub Copilot Isn't Just for Developers: A Guide for Every Role"
 date: 2026-01-15 10:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [github, copilot, ai, devops, productivity, sdlc]
 excerpt: "GitHub Copilot has evolved far beyond code completion. Here's how developers, security teams, SREs, product managers, technical writers, QA engineers, and data analysts can all leverage Copilot to work smarter."
@@ -22,12 +23,12 @@ Let's start with the obvious one. Developers have the most mature set of Copilot
 - **Code refactoring**: Modernize legacy code, improve performance, or adopt new patterns
 - **Documentation generation**: Generate JSDoc, docstrings, and inline comments
 - **Learning new languages/frameworks**: Ask questions about unfamiliar syntax or patterns
-- **CLI assistance**: Use [Copilot CLI](https://docs.github.com/en/copilot/github-copilot-in-the-cli/about-github-copilot-in-the-cli) to build complex shell commands with natural language
+- **Terminal-native agent work**: Use [Copilot CLI](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli) to plan, edit, run, and review changes from your terminal, not just to build one-off shell commands
 
 ### Resources
 
 - [GitHub Copilot Documentation](https://docs.github.com/en/copilot)
-- [GitHub Copilot in VS Code](https://code.visualstudio.com/docs/copilot/overview)
+- [GitHub Copilot in VS Code](https://code.visualstudio.com/docs/agents/overview)
 - [GitHub Copilot CLI: How to Get Started](https://github.blog/ai-and-ml/github-copilot/github-copilot-cli-how-to-get-started/)
 - [A Developer's Guide to Writing, Debugging, Reviewing, and Shipping Code Faster](https://github.blog/ai-and-ml/github-copilot/a-developers-guide-to-writing-debugging-reviewing-and-shipping-code-faster-with-github-copilot/)
 
@@ -46,16 +47,16 @@ Security folks might not think of Copilot as "their" tool, but there are some ge
 ### Use Cases
 
 - **Vulnerability analysis**: Ask Copilot to explain CVEs, assess impact, and suggest remediation steps
-- **Security code review**: Use [Copilot Code Review](https://docs.github.com/en/copilot/using-github-copilot/code-review/using-copilot-code-review) to catch security issues in PRs
+- **Security code review**: Use [Copilot code review](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/use-code-review) to flag potential issues in PRs. The optional [dependency vulnerability and license compliance scans](https://github.blog/changelog/2026-12-03-copilot-code-review-dependency-scans/) are in public preview on Pro, Pro+, Max, Business, and Enterprise, and off by default. They don't replace your security scanners or human review.
 - **Policy and compliance documentation**: Draft security policies, incident response procedures, and compliance documentation
 - **Threat modeling**: Describe your architecture and ask Copilot to identify potential attack vectors
 - **Security automation**: Generate scripts for security scanning, log analysis, or alert triage
 
 ### Resources
 
-- [About GitHub Copilot Code Review](https://docs.github.com/en/copilot/using-github-copilot/code-review/using-copilot-code-review)
+- [About GitHub Copilot Code Review](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/use-code-review)
 - [GitHub's Agentic Security Principles](https://github.blog/ai-and-ml/github-copilot/how-githubs-agentic-security-principles-make-our-ai-agents-as-secure-as-possible/)
-- [GitHub Code Scanning Documentation](https://docs.github.com/en/code-security/code-scanning)
+- [GitHub code scanning](https://docs.github.com/en/code-security/concepts/code-scanning/code-scanning)
 
 ### Training
 
@@ -105,8 +106,8 @@ PMs spend a lot of time writing. Copilot can help you write faster and more cons
 
 ### Resources
 
-- [GitHub Copilot Chat Documentation](https://docs.github.com/en/copilot/using-github-copilot/asking-github-copilot-questions-in-your-ide)
-- [Using Custom Instructions](https://code.visualstudio.com/docs/copilot/copilot-customization)
+- [GitHub Copilot Chat Documentation](https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/chat-with-copilot/chat-in-ide)
+- [Using Custom Instructions](https://code.visualstudio.com/docs/agent-customization/overview)
 
 ### Training
 
@@ -151,8 +152,8 @@ Testing is another area where Copilot really shines. Writing tests is repetitive
 
 ### Resources
 
-- [Testing with GitHub Copilot in VS Code](https://code.visualstudio.com/docs/copilot/testing)
-- [Copilot Code Review for Test Quality](https://docs.github.com/en/copilot/using-github-copilot/code-review/using-copilot-code-review)
+- [Test Existing Code with AI in VS Code](https://code.visualstudio.com/docs/agents/guides/test-code-with-ai)
+- [Copilot Code Review for Test Quality](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/use-code-review)
 
 ### Training
 
@@ -174,7 +175,7 @@ If you spend your days writing SQL queries and building reports, Copilot can be 
 
 ### Resources
 
-- [GitHub Copilot in VS Code](https://code.visualstudio.com/docs/copilot/overview)
+- [GitHub Copilot in VS Code](https://code.visualstudio.com/docs/agents/overview)
 - [Using Copilot with Jupyter Notebooks](https://code.visualstudio.com/docs/datascience/jupyter-notebooks)
 
 ## Uncommon Use Cases Worth Trying
@@ -192,9 +193,9 @@ Here are a few less obvious ways people are using Copilot that might spark some 
 If you're not already using Copilot, here's the quick path to getting set up:
 
 1. **Sign up**: [GitHub Copilot](https://github.com/features/copilot) offers a free tier with limited usage, plus paid plans for individuals and organizations
-2. **Install the extension**: Available for [VS Code](https://marketplace.visualstudio.com/items?itemName=GitHub.copilot), JetBrains IDEs, Neovim, and more
+2. **Set up your editor**: In VS Code, [sign in to Copilot](https://code.visualstudio.com/docs/setup/copilot); inline suggestions and chat are now both served by the GitHub Copilot Chat extension, since the separate GitHub Copilot extension was [deprecated](https://code.visualstudio.com/blogs/2025/11/04/openSourceAIEditorSecondMilestone). Copilot is also available for JetBrains IDEs, Visual Studio, Xcode, Eclipse, Neovim, and more
 3. **Try Copilot Chat**: Open the chat panel and start asking questions about your codebase
-4. **Explore Copilot CLI**: Install `gh copilot` for command-line assistance
+4. **Explore Copilot CLI**: [Install Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli) with `npm install -g @github/copilot`, `brew install --cask copilot-cli`, or `winget install GitHub.Copilot`, then run `copilot`. If you already use the GitHub CLI, `gh copilot` now installs and launches the same agentic Copilot CLI ([changelog](https://github.blog/changelog/2026-01-21-install-and-use-github-copilot-cli-directly-from-the-github-cli/)). The old `gh-copilot` suggest/explain extension [stopped working on October 25, 2025](https://github.blog/changelog/2025-09-25-upcoming-deprecation-of-gh-copilot-cli-extension/)
 
 ## TL;DR
 
@@ -202,10 +203,10 @@ If you're not already using Copilot, here's the quick path to getting set up:
 - **Each role has specific use cases**: from security teams doing threat analysis to PMs drafting PRDs to QA engineers generating test suites
 - **Start small**: Pick one or two use cases relevant to your role and experiment
 - **Customize your experience**: Use custom instructions to tailor Copilot's responses to your team's conventions
-- **Keep learning**: Copilot's capabilities are expanding rapidly with features like coding agents, code review, and CLI integration
+- **Keep learning**: Copilot's capabilities are expanding rapidly with features like Copilot cloud agent, code review, and Copilot CLI
 
 The best way to learn is to try it. Pick a task you do regularly, open Copilot Chat, and see if it can help. You might be surprised.
 
 ---
 
-*Have questions or want to share how you're using Copilot in your role? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/) or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social). Always happy to hear about creative use cases.*
+*Have questions or want to share how you're using Copilot in your role? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo). Always happy to hear about creative use cases.*

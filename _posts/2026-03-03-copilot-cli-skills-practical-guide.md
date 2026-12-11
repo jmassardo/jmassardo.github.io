@@ -2,6 +2,7 @@
 layout: post
 title: "Copilot CLI Skills: A Practical Guide With Examples for Every Role"
 date: 2026-03-03 10:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [github, copilot, cli, ai, skills, automation, devops]
 excerpt: "Skills are how you teach Copilot CLI to do your job your way. This guide covers what skills are, how to build them, and includes ready-to-use examples for developers, data engineers, DBAs, project managers, and technical writers."
@@ -9,9 +10,9 @@ excerpt: "Skills are how you teach Copilot CLI to do your job your way. This gui
 
 ## Introduction
 
-If you have been using [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/cli-getting-started) for a while, you have probably noticed something: Copilot is smart, but it does not know *your* workflow. It does not know that your team uses a specific PR template, that your database migrations follow a naming convention, or that your release notes always need a "Breaking Changes" section.
+If you have been using [GitHub Copilot CLI](https://docs.github.com/en/copilot/get-started/cli-quickstart) for a while, you have probably noticed something: Copilot is smart, but it does not know *your* workflow. It does not know that your team uses a specific PR template, that your database migrations follow a naming convention, or that your release notes always need a "Breaking Changes" section.
 
-That is where [skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills) come in. Skills are on-demand playbooks that teach Copilot how to handle specific tasks the way *you* want them handled. They are not always-on like custom instructions. They load only when they are relevant, which keeps Copilot's context window focused on the work at hand.
+That is where [skills](https://docs.github.com/en/copilot/concepts/customizations/agent-skills) come in. Skills are on-demand playbooks that teach Copilot how to handle specific tasks the way *you* want them handled. They are not always-on like custom instructions. They load only when they are relevant, which keeps Copilot's context window focused on the work at hand.
 
 The best part? Skills are just Markdown files. No SDK. No API integration. No deployment pipeline. If you can write a README, you can write a skill.
 
@@ -54,10 +55,14 @@ Skills can be stored in two places:
 
 | Scope | Location | Applies to |
 |---|---|---|
-| **Project** | `.github/skills/` or `.claude/skills/` | Current repository only |
-| **Personal** | `~/.copilot/skills/` or `~/.claude/skills/` | All projects on your machine |
+| **Project** | `.github/skills/`, `.claude/skills/`, or `.agents/skills/` | Current repository only |
+| **Personal** | `~/.copilot/skills/` or `~/.agents/skills/` | All projects on your machine |
 
-Project skills are great for team conventions. Personal skills are great for your own workflows that you use everywhere. Organization-level and enterprise-level skill support is [coming soon](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills).
+Project skills are great for team conventions. Personal skills are great for your own workflows that you use everywhere. ([Source: About agent skills](https://docs.github.com/en/copilot/concepts/customizations/agent-skills))
+
+> **Updated November 2026:** The original version of this post listed `~/.claude/skills/` as a personal location and said org and enterprise skills were "coming soon." GitHub's docs now list the locations above. For sharing skills beyond a single repo, the documented paths are [plugins](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference) (a plugin can bundle skills, and admins can assign or enforce plugins for teams) and the [`gh skill`](https://cli.github.com/manual/gh_skill) commands in GitHub CLI (in preview), which search, install, update, and publish skills from GitHub repositories.
+
+Skills also aren't CLI-only anymore. The same `SKILL.md` format works in the GitHub Copilot app, Copilot cloud agent, Copilot code review, and agent mode in VS Code, Visual Studio, and JetBrains IDEs (IDE support depends on version). That is a big part of why it is worth investing in good skills: write once, use them across surfaces.
 
 ## Creating a Skill: Step by Step
 
@@ -77,6 +82,8 @@ Project skills are great for team conventions. Personal skills are great for you
    - `name`: Unique identifier, lowercase with hyphens. Should match the directory name.
    - `description`: Tells Copilot *what* the skill does and *when* to use it. This is the most important part for auto-invocation. Write it like you are telling a new hire when to reach for this playbook.
 
+   The optional `allowed-tools` field can pre-approve tools a skill needs (for example, `allowed-tools: shell`). Leaving a tool off the list doesn't guarantee a prompt: existing permissions or approvals can still allow it. Only pre-approve shell access for skills you've reviewed and trust. ([Source](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills))
+
 4. **Write the instructions.** Be prescriptive. Tell Copilot exactly what steps to follow, what tools to use, what format to produce, and what to avoid.
 
 5. **Optionally, add supporting files.** Scripts, templates, example outputs, or reference docs can live in the same directory. Reference them in your instructions.
@@ -84,9 +91,9 @@ Project skills are great for team conventions. Personal skills are great for you
 6. **Test the skill.** In a Copilot CLI session:
 
    ```text
-   /skills list          # Verify it shows up
-   /skills info          # See details and location
-   /my-new-skill test    # Invoke it explicitly
+   /skills list                  # Verify it shows up
+   /skills info my-new-skill     # See details and location
+   /my-new-skill test            # Invoke it explicitly
    ```
 
    If you created the skill during an active session, reload with `/skills reload`.
@@ -104,7 +111,7 @@ This trips people up, so let's be clear:
 
 **Rule of thumb:** If it applies to *every* task, put it in custom instructions. If it applies to *one type of task*, make it a skill.
 
-For a deeper comparison of all customization options, see [Comparing GitHub Copilot CLI customization features](https://docs.github.com/en/copilot/concepts/agents/copilot-cli/comparing-cli-features).
+For a deeper comparison of all customization options, see [Comparing GitHub Copilot customization features](https://docs.github.com/en/copilot/concepts/customizations/comparing-customizations).
 
 ## Writing Effective Skill Descriptions
 
@@ -701,12 +708,34 @@ Once you have skills in place, here are the commands you will use day-to-day:
 | Command | Purpose |
 |---------|---------|
 | `/skills list` | List all available skills |
-| `/skills` | Toggle skills on/off interactively |
-| `/skills info` | View skill details and file location |
-| `/skills add` | Add an alternative skills directory |
+| `/skills` | Open the plugins dashboard on the Skills tab, where you can enable or disable skills |
+| `/skills info NAME` | View skill details, file location, and which plugin (if any) it came from |
+| `/skills add [--project] <FILE\|URL\|DIRECTORY>` | Add a skill from a file, URL, or directory; `--project` scopes a file or URL install to the current repo |
 | `/skills reload` | Reload skills without restarting the CLI |
-| `/skills remove SKILL-DIR` | Remove a manually added skill |
+| `/skills remove <NAME\|DIRECTORY>` | Remove a manually added skill, or unregister a custom skill directory |
 | `/my-skill-name prompt` | Invoke a skill explicitly |
+
+Skills that came from a plugin are managed through the plugin (`/plugin`), not `/skills remove`.
+
+The same list, add, remove, enable, and disable operations work outside a session with the `copilot skill` subcommand, which is handy for scripting or bootstrapping a machine:
+
+```bash
+copilot skill list
+copilot skill add ./skills/release-notes-drafter
+copilot skill disable meeting-notes
+copilot skill enable meeting-notes
+```
+
+And if you want skills someone else published, [`gh skill`](https://cli.github.com/manual/gh_skill) (preview) handles discovery and installs:
+
+```bash
+gh skill search terraform
+gh skill preview github/awesome-copilot documentation-writer
+gh skill install github/awesome-copilot documentation-writer
+gh skill update --all
+```
+
+Sources: [GitHub Copilot CLI command reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference), [Adding agent skills for Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills).
 
 Copilot also auto-invokes skills when it detects a match, so you do not always need the slash command. If your description is well-written, just describe the task naturally and Copilot will pick the right skill.
 
@@ -729,7 +758,7 @@ Copilot also auto-invokes skills when it detects a match, so you do not always n
 ## TL;DR
 
 - **Skills** are on-demand Markdown playbooks that teach Copilot CLI how to handle specific tasks.
-- They live in `.github/skills/` (project) or `~/.copilot/skills/` (personal).
+- They live in `.github/skills/`, `.claude/skills/`, or `.agents/skills/` (project), or `~/.copilot/skills/` or `~/.agents/skills/` (personal).
 - Each skill is a `SKILL.md` file with YAML frontmatter (`name` + `description`) and Markdown instructions.
 - The `description` field is critical because it is how Copilot decides whether to auto-invoke the skill.
 - Use custom instructions for always-on guidance. Use skills for specific, repeatable workflows.
@@ -738,13 +767,15 @@ Copilot also auto-invokes skills when it detects a match, so you do not always n
 
 ## Sources
 
-- [Official docs: About agent skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills)
-- [Official docs: Creating agent skills for Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-skills)
-- [Official docs: Comparing CLI customization features](https://docs.github.com/en/copilot/concepts/agents/copilot-cli/comparing-cli-features)
+- [Official docs: About agent skills](https://docs.github.com/en/copilot/concepts/customizations/agent-skills)
+- [Official docs: Adding agent skills for Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills)
+- [Official docs: Comparing customization features](https://docs.github.com/en/copilot/concepts/customizations/comparing-customizations)
+- [Official docs: Copilot CLI command reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)
+- [GitHub CLI manual: gh skill](https://cli.github.com/manual/gh_skill)
 - [Agent Skills open standard](https://github.com/agentskills/agentskills)
 - [GitHub Awesome Copilot](https://github.com/github/awesome-copilot)
 - [Anthropic skills repository](https://github.com/anthropics/skills)
 
-## Closing
+---
 
 *Have questions about Copilot CLI skills or want to share one you have built? Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

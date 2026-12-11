@@ -2,6 +2,7 @@
 layout: post
 title: "GitHub Well-Architected for Financial Services, Part 6: CI/CD and GitHub Actions Hardening"
 date: 2026-11-10 10:06:00 -0600
+last_updated: 2026-12-11
 category: Blog
 tags: [github, well-architected, financial-services, compliance, security, governance, github-actions, ci-cd, devops, supply-chain]
 excerpt: "Apply GitHub Well-Architected to an FI delivery platform with reusable golden paths, independent production authorization, efficient CI, accountable runner capacity, and rehearsed recovery."
@@ -113,11 +114,12 @@ Validate runners, OIDC issuers, and newer policies for your deployment.
 |---|---|---|---|---|
 | GitHub-hosted and larger runners | Yes | Yes | Regional availability; validate selected region and runner capabilities. macOS runners [currently unavailable](https://docs.github.com/en/enterprise-cloud@latest/admin/data-residency/feature-overview-for-github-enterprise-cloud-with-data-residency) | **Not supported**; self-hosted only ([docs](https://docs.github.com/en/enterprise-server@3.22/admin/managing-github-actions-for-your-enterprise/managing-access-to-actions-from-githubcom/about-using-actions-in-your-enterprise)) |
 | Azure private networking for hosted runners | Yes, larger runners only | Yes | Yes, but [supported regions differ](https://docs.github.com/en/enterprise-cloud@latest/admin/configuring-settings/configuring-private-networking-for-hosted-compute-products/about-azure-private-networking-for-github-hosted-runners-in-your-enterprise) | N/A |
-| OIDC issuer for cloud trust | `token.actions. githubusercontent.com` | Same | `token.actions.SUBDOMAIN.ghe.com` ([docs](https://docs.github.com/en/enterprise-cloud@latest/actions/reference/security/oidc)) | `HOSTNAME/_services/token` ([GHES 3.22 docs](https://docs.github.com/en/enterprise-server@3.22/actions/reference/security/oidc)) |
-| Public actions | Marketplace available | Same | Marketplace unavailable; some actions hard-code `api.github.com` | Requires GitHub Connect to use GitHub.com actions |
+| OIDC issuer for cloud trust | `https://token.actions.githubusercontent.com` | Same | `https://token.actions.SUBDOMAIN.ghe.com` ([docs](https://docs.github.com/en/enterprise-cloud@latest/actions/reference/security/oidc)) | `https://HOSTNAME/_services/token` ([GHES 3.22 docs](https://docs.github.com/en/enterprise-server@3.22/actions/reference/security/oidc)) |
+| Public actions | Marketplace available | Same | Marketplace unavailable; some actions hard-code `api.github.com` | [GitHub Connect for automatic access, or manually sync approved actions](https://docs.github.com/en/enterprise-server@3.22/admin/managing-github-actions-for-your-enterprise/managing-access-to-actions-from-githubcom/about-using-actions-in-your-enterprise) |
 | Fork PRs from outside collaborators | Relevant for any public repos | Managed users cannot create public repos | No public repos | Relevant if instance allows public repos |
 | SHA pinning policy | Yes | Yes | Yes | Yes ([GHES 3.22](https://docs.github.com/en/enterprise-server@3.22/admin/enforcing-policies/enforcing-policies-for-your-enterprise/enforcing-policies-for-github-actions-in-your-enterprise)) |
-| Workflow execution protections and lockfiles | Check release status and availability | Same | Check GHE.com availability | Do not assume parity; validate against GHES 3.22 |
+| Workflow execution protections | [GA](https://blog.github.com/changelog/2026-09-17-workflow-execution-protections-in-github-actions-generally-available/) | Same | Validate effective controls on your enterprise | Do not assume parity; validate against GHES 3.22 |
+| Workflow dependency lockfiles | [GA](https://blog.github.com/changelog/2026-10-28-github-actions-workflow-lockfiles-are-generally-available/) | Same | GA | Not included in the documented GA rollout |
 | Artifact attestations | Yes | Yes | Yes | Not available |
 | Max retention for runs, artifacts, logs (private/internal) | 400 days | 400 days | 400 days | 400 days |
 
@@ -177,7 +179,7 @@ For each approved action, retain upstream repository/release identity, the resol
 
 Enterprise-owned actions remain allowed by this category. Pin internal actions/reusable workflows to **verified, approved immutable commits**, protect central repos, and enforce the dependency manifest with a central required check. Review local/composite actions and transitive calls too. Until that gate exists, document the internal-action enforcement gap.
 
-**[Workflow lockfiles](https://docs.github.com/en/enterprise-cloud@latest/actions/concepts/security/workflow-dependency-lockfiles)** inventory/pin actions, **not reusable workflow calls**. Retain full-SHA allowlist entries, never `@*`. Validate release status, entitlement, and terms; reviewed SHAs and central checks remain the baseline.
+**[Workflow dependency lockfiles](https://docs.github.com/en/enterprise-cloud@latest/actions/concepts/security/workflow-dependency-lockfiles)** are GA on GHEC, including GHE.com. They pin actions and their transitive dependencies, **not reusable workflow calls**. Keep those calls pinned by full SHA and retain reviewed SHA allowlist entries and central checks.
 
 ### Verify
 
@@ -345,7 +347,7 @@ Runner isolation supports **[INT-NIST-SSDF](https://csrc.nist.gov/pubs/sp/800/21
 ### How
 
 - **Static egress:** [Linux/Windows larger runners support static IPs; macOS larger runners do not](https://docs.github.com/en/actions/concepts/runners/larger-runners). Validate selected-region capabilities and actual `GITHUB_TOKEN` repository/API access. Never admit broad, changing standard-runner IP ranges to work around the boundary.
-- **Azure private networking:** available for supported larger runners and uses dynamic runner IPs ([docs](https://docs.github.com/en/enterprise-cloud@latest/admin/configuring-settings/configuring-private-networking-for-hosted-compute-products/about-azure-private-networking-for-github-hosted-runners-in-your-enterprise)). Route egress through an institution-controlled, authorized NAT where required and test GitHub/API access. Private connectivity alone does not satisfy an enterprise IP allowlist. Follow [GitHub's IP-allowlist runner guidance](https://docs.github.com/en/enterprise-cloud@latest/organizations/keeping-your-organization-secure/managing-allowed-ip-addresses-for-your-organization).
+- **Azure private networking:** available for supported larger runners and uses dynamic runner IPs ([docs](https://docs.github.com/en/enterprise-cloud@latest/admin/configuring-settings/configuring-private-networking-for-hosted-compute-products/about-azure-private-networking-for-github-hosted-runners-in-your-enterprise)). Route egress through an institution-controlled, authorized NAT where required and test GitHub/API access. Private connectivity alone does not satisfy an enterprise IP allowlist. Follow [GitHub's IP-allowlist runner guidance](https://docs.github.com/en/enterprise-cloud@latest/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization/managing-allowed-ip-addresses-for-your-organization).
 - **ARC:** use [ephemeral Kubernetes scale sets](https://docs.github.com/en/actions/concepts/runners/actions-runner-controller), following [autoscaling guidance](https://docs.github.com/en/actions/reference/runners/self-hosted-runners). [WAF's ARC guidance](https://learn.github.com/well-architected/library/architecture/recommendations/deploying-actions-runner-controller/) requires dedicated security boundaries, no spot instances, and Kubernetes expertise. You own cluster security; ARC adds none.
 - **Runner groups:** restrict production runner groups to approved, immutable reusable workflows under the [runner group docs](https://docs.github.com/en/enterprise-cloud@latest/actions/how-tos/manage-runners/self-hosted-runners/manage-access). Runner access limits execution; it does not replace Control 4's broker authorization or grant direct production-write access.
 - **Optional:** [disable standard hosted runners](https://docs.github.com/en/enterprise-cloud@latest/admin/enforcing-policies/enforcing-policies-for-your-enterprise/enforcing-policies-for-github-actions-in-your-enterprise#disabling-standard-hosted-runners) to force governed runner groups.
@@ -560,3 +562,7 @@ Use **The requirements** for regulatory citations and each control's inline link
 - [Artifact attestation concepts](https://docs.github.com/en/actions/concepts/security/artifact-attestations) for provenance background.
 - [Federal Reserve SR 23-4](https://www.federalreserve.gov/supervisionreg/srletters/SR2304.htm), the Fed publication of interagency third-party guidance.
 - [DORA full regulation](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32022R2554) for applicability beyond the cited articles.
+
+---
+
+*Hardening GitHub Actions without turning every build into a support ticket? I'd love to compare notes. Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

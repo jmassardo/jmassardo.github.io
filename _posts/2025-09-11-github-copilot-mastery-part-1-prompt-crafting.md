@@ -2,6 +2,7 @@
 layout: post
 title: "GitHub Copilot Mastery Part 1: The Art of Prompt Crafting"
 date: 2025-09-11 10:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [github-copilot, ai, prompt-engineering, developer-tools, productivity]
 excerpt: "Master the fundamentals of prompt crafting to unlock GitHub Copilot's full potential. Learn what makes prompts effective and how context drives better AI assistance."
@@ -81,17 +82,16 @@ Copilot analyzes your current file, including:
 - Comments and documentation
 
 ### Project Context
-With workspace context enabled, Copilot can see:
-- Related files in your project
-- Package.json dependencies
-- Configuration files
-- Project structure and patterns
+In chat and agent mode, Copilot can search your workspace and read files on its own. You can steer it by adding context explicitly ([Add context to chat](https://code.visualstudio.com/docs/chat/copilot-chat-context)):
+- `#codebase` asks for a search for relevant code across the workspace
+- `#file`, folder, and symbol mentions (just type `#` and a name) attach specific sources
+- Related files, `package.json` dependencies, and configuration files are fair game when you point Copilot at them
 
-### Historical Context
-Copilot learns from your recent interactions and coding patterns within the current session.
+### Session and Memory Context
+Within a session, Copilot can use your conversation history, open files, and recent edits as context. That's separate from model training: [GitHub does not use Copilot Business or Enterprise customer data to train AI models](https://docs.github.com/en/copilot/reference/ai-models/model-hosting), but may use individual subscribers' interactions, including prompts, suggestions, and generated code snippets, subject to their settings. Individual subscribers can opt out. Separately, [Copilot Memory](https://docs.github.com/en/copilot/concepts/prompting-and-context/copilot-memory) can reuse repository facts or personal preferences across supported sessions, subject to your plan and settings.
 
 ### Explicit Context
-Information you deliberately provide through comments, function names, and descriptive prompts.
+Information you deliberately provide through comments, function names, and descriptive prompts. For guidance you'd otherwise repeat in every prompt, put it in [custom instructions](https://docs.github.com/en/copilot/concepts/prompting-and-context/custom-instructions) such as `.github/copilot-instructions.md`, and Copilot will include it automatically.
 
 ## Tips for Creating Good Prompts
 
@@ -240,9 +240,9 @@ Until then, start experimenting with these prompt crafting techniques in your da
 ## Additional Resources
 
 - [GitHub Copilot Documentation](https://docs.github.com/en/copilot)
-- [Prompt Engineering Guide](https://docs.github.com/en/copilot/using-github-copilot/prompt-engineering-for-github-copilot)
-- [Best Practices for GitHub Copilot](https://docs.github.com/en/copilot/using-github-copilot/best-practices-for-using-github-copilot)
+- [Prompt Engineering Guide](https://docs.github.com/en/copilot/concepts/prompting-and-context/prompt-engineering)
+- [Best Practices for GitHub Copilot](https://docs.github.com/en/copilot/get-started/best-practices)
 
 ---
 
-*This post is part 1 of the GitHub Copilot Mastery series. Follow along as we explore everything from basic usage to advanced customization techniques. Find me on [GitHub](https://github.com/jmassardo) or [LinkedIn](https://www.linkedin.com/in/jenna-massardo/).*
+*This post is part 1 of the GitHub Copilot Mastery series. Follow along as we explore everything from basic usage to advanced customization techniques. Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

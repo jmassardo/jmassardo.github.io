@@ -5,6 +5,7 @@ date: 2026-06-03 10:00:00 -0500
 category: Blog
 tags: [github, github-actions, ci-cd, devops, migration, platform-engineering, best-practices, enterprise]
 excerpt: "Migrating CI/CD platforms isn't just a technical project - it's an organizational change initiative. Here's how to build the case, identify what matters, and plan a migration that people will actually support."
+last_updated: 2026-12-11
 ---
 
 *This is Part 1 of a three-part series on migrating to GitHub Actions at scale. [Part 2: What Good Looks Like](/blog/2026/06/03/migrating-to-github-actions-part-2-what-good-looks-like/) covers the target architecture. [Part 3: Building the Lego Blocks](/blog/2026/06/03/migrating-to-github-actions-part-3-building-the-lego-blocks/) gets into hands-on implementation.*
@@ -136,7 +137,7 @@ Map out your current runner/agent infrastructure:
 - **How are they provisioned and maintained?** Golden images? Ansible? "Someone SSHed in and installed stuff three years ago"?
 - **What's the scaling model?** Static pool? Auto-scaling? "We add more when people complain"?
 
-This maps directly to your runner strategy for Actions. If your current agents need private network access to deploy to internal services, you'll need [self-hosted runners or GitHub-hosted runners with private networking](https://docs.github.com/en/actions/using-github-hosted-runners/connecting-to-a-private-network/about-private-networking-with-github-hosted-runners). If you need GPU or ARM architectures, that drives you toward [larger runners](https://docs.github.com/en/actions/using-github-hosted-runners/managing-larger-runners). We covered runner scaling patterns in depth in [our earlier post on the topic](/blog/2026/04/29/github-actions-runner-scaling-patterns/).
+This maps directly to your runner strategy for Actions. If your current agents need private network access to deploy to internal services, evaluate self-hosted runners or [private networking with GitHub-hosted runners](https://docs.github.com/en/actions/concepts/runners/private-networking). For Arm64, check [standard GitHub-hosted runner availability](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) before paying for more capacity. For GPU jobs, check the [larger-runner specifications](https://docs.github.com/en/actions/reference/runners/larger-runners) against your workloads. We covered runner scaling patterns in depth in [our earlier post on the topic](/blog/2026/04/29/github-actions-runner-scaling-patterns/).
 
 ### Security and Compliance Baseline
 
@@ -153,9 +154,9 @@ On the Actions side, you'll want to evaluate:
 - **Organization-level policies** for which Actions are allowed
 - **Environment protection rules** for deployment gates
 - **GITHUB_TOKEN** default permissions (set to read-only, always)
-- **SHA pinning** for third-party Actions (tags are mutable, SHAs are not)
+- **SHA pinning** for third-party Actions (tags are mutable, SHAs are not). You can enforce this with the **Require actions to be pinned to a full-length commit SHA** setting in your [Actions policy](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository) rather than relying on code review
 
-If you're using [repository rulesets](/blog/2026/03/10/scaling-github-rulesets-with-custom-properties/), you can enforce required workflows at scale using custom properties to target the right repos automatically.
+If you're using [repository rulesets](/blog/2026/03/10/scaling-github-rulesets-with-custom-properties/), you can enforce required workflows at scale with the ruleset **Require workflows to pass before merging** rule, using custom properties to target the right repos automatically.
 
 ### Plugin and Integration Mapping
 
@@ -205,14 +206,14 @@ Expand to remaining teams, starting with CI workloads (build and test, not deplo
 
 - Roll out team by team, not all at once
 - Provide office hours and pairing sessions for teams doing manual conversion
-- Use [GitHub Actions Importer](https://docs.github.com/en/actions/migrating-to-github-actions/using-github-actions-importer-to-automate-migrations/about-github-actions-importer) where applicable for automated conversion
+- Use [GitHub Actions Importer](https://docs.github.com/en/actions/tutorials/migrate-to-github-actions/automated-migrations/use-github-actions-importer) where applicable for automated conversion (it targets roughly 80% conversion per pipeline, so plan for a manual review pass), or the Copilot-based approach covered in [Part 3](/blog/2026/06/03/migrating-to-github-actions-part-3-building-the-lego-blocks/)
 - Decommission old pipelines for migrated repos (don't leave them running in parallel forever)
 
 ### Phase 3: CD Migration (Weeks 9-12)
 
 Production deployments are the high-stakes phase:
 
-- Implement [environment protection rules](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment) with required reviewers and wait timers
+- Implement [environment protection rules](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments), such as required reviewers and wait timers where your plan and repository visibility support them
 - Validate OIDC credentials work for production cloud environments
 - Test rollback procedures before you need them
 - Coordinate with change management processes
@@ -273,3 +274,7 @@ That's exactly what [Part 2: What Good Looks Like](/blog/2026/06/03/migrating-to
 A CI/CD migration done right is a force multiplier. Done wrong, it's a multi-month distraction that makes everyone's life harder. The difference is almost entirely in the planning.
 
 *Next up: [Part 2 - What Good Looks Like](/blog/2026/06/03/migrating-to-github-actions-part-2-what-good-looks-like/)*
+
+---
+
+*Making the case for a CI/CD migration? I'd love to hear how you're approaching it. Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

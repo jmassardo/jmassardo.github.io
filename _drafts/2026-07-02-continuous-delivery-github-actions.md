@@ -686,3 +686,7 @@ The bottom line:
 - **Make deployments visible.** If the team doesn't know a deployment happened, they can't connect it to the problem they're debugging. Notifications and deployment records are cheap insurance.
 
 Your CI pipeline proved the code works. Your CD pipeline proves you can ship it safely. Together, they turn every merge to main into a production candidate - and that's what makes frequent, low-risk releases possible.
+
+---
+
+*Have questions about continuous delivery or lessons from your deployment pipelines? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

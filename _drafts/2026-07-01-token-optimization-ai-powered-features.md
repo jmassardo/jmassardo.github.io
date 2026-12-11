@@ -441,3 +441,7 @@ The bottom line:
 Start with your highest-volume endpoints. Optimize the system prompt (it ships with every request), add caching, implement routing. You'll likely see 40-60% cost reduction from the first pass.
 
 Check out [Part 1](/blog/2026/05/06/token-optimization-ai-assisted-development/) if you haven't already - optimizing your own AI coding workflow uses many of the same principles.
+
+---
+
+*Optimizing token costs in an AI-powered application? I'd love to hear what made the biggest difference. Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

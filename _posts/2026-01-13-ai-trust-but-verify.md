@@ -79,4 +79,4 @@ That's not cynicism. That's just good engineering.
 
 ---
 
-*Have thoughts on AI trust and verification? Find me on [GitHub](https://github.com/jmassardo) or [LinkedIn](https://www.linkedin.com/in/jenna-massardo/).*
+*Have thoughts on AI trust and verification? Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

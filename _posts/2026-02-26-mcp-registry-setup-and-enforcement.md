@@ -2,6 +2,7 @@
 layout: post
 title: "Locking Down MCP: Setting Up a Registry and Enforcing Server Access"
 date: 2026-02-26 10:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [github, copilot, mcp, security, devops, ai, enterprise]
 excerpt: "A practical guide to setting up an MCP registry, enforcing server access policies across IDEs, and understanding the current limitations you need to plan around."
@@ -15,9 +16,11 @@ The good news: you can set up a curated MCP registry and enforce policies that r
 
 This post walks through the end-to-end process of setting up an MCP registry, configuring allowlist policies at the organization and enterprise level, enforcing those policies across different IDEs, and understanding the gaps that still exist.
 
+> **Updated November 2026:** The biggest change since this post was written: GitHub now recommends enforcing MCP access with an enterprise **`managed-settings.json`** allowlist and denylist (generally available), not the registry-based "Registry only" policy. The registry restriction is still in public preview, is documented as "not the recommended method," and is "not prioritized for development." A registry is still useful for discovery, and I've kept those steps, but if you're here for enforcement, jump to [Step 3](#step-3-enforce-with-managed-settingsjson-recommended). Sources: [MCP server usage in your company](https://docs.github.com/en/copilot/concepts/enterprise/mcp-management), [Configuring an MCP server allowlist for your enterprise](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-mcp-usage/configure-enterprise-allowlist).
+
 ## What Is an MCP Registry?
 
-The [MCP Registry](https://modelcontextprotocol.io/registry) is a centralized metadata repository for publicly accessible MCP servers. Think of it as a catalog that tells IDEs where to find servers, how to install them, and what they do. The official public registry is backed by major contributors like Anthropic, GitHub, PulseMCP, and Microsoft.
+The [MCP Registry](https://modelcontextprotocol.io/registry/about) is a centralized metadata repository for publicly accessible MCP servers. Think of it as a catalog that tells IDEs where to find servers, how to install them, and what they do. The official public registry is backed by major contributors like Anthropic, GitHub, PulseMCP, and Microsoft.
 
 Key things to understand about the registry ecosystem:
 
@@ -59,20 +62,22 @@ Access-Control-Allow-Headers: Authorization, Content-Type
 
 ### Option B: Use Azure API Center
 
-If you are already in the Azure ecosystem, [Azure API Center](https://learn.microsoft.com/azure/api-center/register-discover-mcp-server) provides a fully managed MCP registry with automatic CORS configuration and built-in governance features. It offers a free tier for basic cataloging and discovery.
+If you are already in the Azure ecosystem, [Azure API Center](https://learn.microsoft.com/en-us/azure/api-center/register-discover-mcp-server) provides a fully managed MCP registry with automatic CORS configuration and built-in governance features. It offers a free tier for basic cataloging and discovery.
 
 To use it:
 
-1. Complete the initial setup in Azure following the [Azure API Center MCP docs](https://learn.microsoft.com/azure/api-center/register-discover-mcp-server).
+1. Complete the initial setup in Azure following the [Azure API Center MCP docs](https://learn.microsoft.com/en-us/azure/api-center/register-discover-mcp-server).
 2. Include any local MCP servers in your registry with their correct server IDs.
 3. Enable anonymous access in the visibility settings so Copilot can fetch the registry.
 4. Copy your API Center endpoint URL for policy configuration.
 
-> **Note:** When configuring the registry URL later, use only the base URL for your API Center. Including route suffixes like `/v0.1/servers` will cause errors.
+> **Note:** When configuring the registry URL later, use the base URL for your API Center **including the workspace path**, in the format `https://SERVICE-NAME.data.REGION.azure-apicenter.ms/workspaces/WORKSPACE-NAME` (for example, `https://contoso-apic.data.eastus.azure-apicenter.ms/workspaces/default`). Don't add route suffixes like `/v0.1/servers`. Copilot appends the v0.1 path itself, and the extra suffix will cause errors. ([Source](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-mcp-usage/restrict-based-on-registry))
 
 ## Step 2: Configure Access Policies
 
 Once your registry is up, you need to set GitHub Enterprise policies that point developers to it and (optionally) restrict them to only the servers it contains.
+
+> **Heads up:** The "Restrict MCP access to registry servers" setting below is the public preview, name-matching approach. If you're going to adopt the `managed-settings.json` allowlist in Step 3, GitHub recommends setting this restriction back to **Allow all** (and optionally clearing the registry URL) so you have one source of truth and no conflicting policies. Keeping the registry URL for discovery only is fine.
 
 > **Note:** If you are using other AI tools, you'll have to review the docs for them to see if they have enforcement options. Also note that some IDEs currently only support manual configuration of the registry. See the IDE section below.
 
@@ -86,7 +91,7 @@ Enterprise-level policies override organization-level settings and apply uniform
 4. Enter your registry URL in the **MCP Registry URL** field and click **Save**.
 5. Under **Restrict MCP access to registry servers**, choose:
    - **Allow all** - No restrictions. All MCP servers can be used.
-   - **Registry only** - Only servers from your registry may run.
+   - **Registry only** - Only servers from your registry may run. This also blocks [Copilot connectors](https://docs.github.com/en/copilot/concepts/customizations/copilot-connectors), so pick **Allow all** if your developers need connectors.
 
 ### Organization-Level Configuration
 
@@ -95,7 +100,7 @@ If your enterprise does not set a blanket policy, or if you are managing a stand
 1. Navigate to **Organization Settings** > **Copilot** > **Policies**.
 2. Set **MCP servers in Copilot** to **Enabled**.
 3. Enter your registry URL in the **MCP Registry URL (optional)** field and click **Save**.
-4. Under **Restrict MCP access to registry servers**, choose **Allow all** or **Registry only**.
+4. Under **Restrict MCP access to registry servers**, choose **Allow all** or **Registry only** (same connector caveat as above).
 
 The policy takes effect immediately for developers in the scope.
 
@@ -104,22 +109,65 @@ The policy takes effect immediately for developers in the scope.
 If a developer has Copilot seats from multiple organizations or enterprises, GitHub resolves conflicts automatically:
 
 1. **Scope wins** - Enterprise policies override organization policies.
-2. **Strictness wins** - "Registry only" [takes precedence](https://docs.github.com/en/enterprise-cloud@latest/copilot/reference/mcp-allowlist-enforcement#policy-resolution-for-users-with-multiple-seats) over "Allow all."
+2. **Strictness wins** - "Registry only" [takes precedence](https://docs.github.com/en/copilot/reference/enterprise-administrators/mcp-private-registry-enforcement#policy-resolution-for-users-with-multiple-seats) over "Allow all."
 3. **Recency breaks ties** - If scope and strictness match, the most recently uploaded registry is applied.
 
-## Step 3: IDE-Specific Enforcement
+## Step 3: Enforce with managed-settings.json (Recommended)
+
+This is the part that didn't exist in a usable form when I first wrote this post, and it closes several of the gaps in the caveats section below. Enterprise managed settings let you define `allowedMcpServers` and `deniedMcpServers` in a single file that clients enforce and users can't override locally.
+
+1. **Prerequisite:** the **MCP servers in Copilot** policy must still be enabled for the enterprise or the orgs where MCP should work.
+2. **Create the file.** Most enterprises store it as `copilot/managed-settings.json` in a [`.github-private` repository](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/use-managed-settings/get-started) (server-managed). You can also push the same keys with MDM on macOS and Windows, or drop a file on the machine (file-based) for containers and Codespaces. See [Deploy managed settings](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/use-managed-settings/deploy-managed-settings).
+3. **Define the lists.** Each entry uses exactly one matcher:
+   - `serverUrl`: matches a remote server URL, with `*` wildcards for subdomains or path prefixes.
+   - `serverCommand`: matches the exact command and arguments of a local stdio server. No wildcards.
+   - `serverName`: matches the user-assigned label. Users choose these, so prefer URL or command matching when identity matters.
+
+```json
+{
+  "allowedMcpServers": [
+    { "serverUrl": "https://api.githubcopilot.com/*" },
+    { "serverUrl": "https://mcp.internal.example.com/*" },
+    { "serverCommand": ["npx", "@playwright/mcp@latest"] }
+  ],
+  "deniedMcpServers": [
+    { "serverCommand": ["npx", "-y", "@modelcontextprotocol/server-filesystem", "/"] }
+  ]
+}
+```
+
+How it evaluates:
+
+- Built-in default servers, such as the built-in GitHub MCP server, are always allowed by these lists.
+- For other servers in scope, deny matches take precedence. If `allowedMcpServers` is present, a server must also match an allow entry. That includes Copilot connectors: add `{ "serverUrl": "https://api.github.com/copilot-connectors/api/v1/connectors/*/mcp" }` to allow all connector URLs subject to the denylist, or list specific connector URLs.
+- URLs or commands containing unresolved variables are blocked. A malformed allowlist or denylist is treated as an empty allowlist, blocking everything except built-in default servers. See [GitHub's evaluation order](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-mcp-usage/configure-enterprise-allowlist).
+- These lists cover servers in user and repository settings, but **not** servers defined in repository custom agent profiles. For those, use the cloud agent firewall to block the domains they need.
+
+Server-managed settings apply to users who get their Copilot license from your enterprise. These two MCP keys apply to supported local clients and cloud sandbox sessions, but not GitHub Actions-backed Copilot cloud sessions. MDM and file-based settings apply on the device regardless of where the user's license comes from, but only to local clients. Updated server-managed settings normally arrive within about an hour; restarting the client or signing in again triggers a refresh.
+
+**Alternative: distribute MCP through plugins.** If you already run a plugin marketplace, you can ship approved MCP server configs inside plugins and combine `strictKnownMarketplaces` with `strictPluginOnlyCustomization` (set for `mcp`) to block standalone user and project MCP configs. GitHub notes these source restrictions don't replace allowlists and denylists. Keep those if you need URL or command enforcement. See [Manage plugins and marketplaces](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/use-managed-settings/manage-plugin-marketplaces-and-plugins).
+
+Per-client support for each key is listed in the [Enterprise managed settings reference](https://docs.github.com/en/copilot/reference/enterprise-administrators/enterprise-managed-settings). Confirm every client your developers use is on a supported version before you retire the registry policy.
+
+## Step 4: IDE-Specific Configuration
 
 MCP registry and policy support varies by IDE. Here is the current state of support and the minimum versions required.
 
 ### Minimum Version Requirements
 
-| IDE | Minimum Version | Registry Support | Notes |
-|---|---|---|---|
-| VS Code | 1.99+ | Full (gallery + manual config) | Supports `ChatMCP` enterprise policy for source restrictions |
-| Visual Studio | 17.14+ | Manual config + OAuth servers | Registry configuration via MCP settings |
-| JetBrains IDEs | Latest with Copilot plugin | Registry + manual config | IntelliJ, PyCharm, WebStorm, GoLand, Rider, and more |
-| Eclipse | 2024-09+ | Registry + manual config | Registry browsing via Copilot Chat MCP icon |
-| Xcode | Copilot for Xcode extension | Registry + manual config | Registry URL configurable in settings > Tools tab |
+For the registry-based features from Steps 1 and 2, GitHub documents these minimum versions ([MCP private registry enforcement](https://docs.github.com/en/copilot/reference/enterprise-administrators/mcp-private-registry-enforcement)):
+
+| Surface | Minimum Version | Notes |
+|---|---|---|
+| VS Code | 1.109.3+ | Also supports the `ChatMCP` device policy for source restrictions |
+| Visual Studio | 18.4.0+ | Registry configuration via MCP settings |
+| JetBrains IDEs | Copilot plugin 1.5.64+ | IntelliJ, PyCharm, WebStorm, GoLand, Rider, and more |
+| Eclipse | Copilot 4.38+ | Registry browsing via Copilot Chat MCP icon |
+| Xcode | Copilot for Xcode 0.47.0+ | Registry URL configurable in settings > Tools tab |
+| Copilot CLI | 1.0.11+ | Registry appears as a discovery source in `/mcp search` |
+| Copilot cloud agent | n/a | Supported |
+
+For Eclipse, JetBrains, and Xcode, GitHub notes that MCP management features are supported in the pre-release versions of Copilot.
 
 ### VS Code: Enterprise Policy Enforcement
 
@@ -155,7 +203,7 @@ The GitHub org/enterprise-level "MCP servers in Copilot" policy gates whether MC
 
 Replace `<product><version>` with the specific IDE and version (e.g., `IntelliJIdea2025.3`, `PyCharm2025.3`).
 
-**Desktop management:** JetBrains offers [IDE Provisioner](https://www.jetbrains.com/toolbox-enterprise/) (part of JetBrains IDE Services, paid product) which can propagate global IDE settings, restrict plugins, and push configurations to developer machines via the Toolbox App. There is no MDM/GPO-style policy framework equivalent to VS Code's `ChatMCP`, but you could pre-deploy the `mcp.json` file to the correct path using your desktop management tool. Just be aware that this path changes with each major IDE version, so your deployment automation would need to account for that.
+**Desktop management:** JetBrains offers [IDE Provisioner](https://www.jetbrains.com/ide-services/ide-provisioner/) (part of JetBrains IDE Services, paid product) which can propagate global IDE settings, restrict plugins, and push configurations to developer machines via the Toolbox App. There is no MDM/GPO-style policy framework equivalent to VS Code's `ChatMCP`, but you could pre-deploy the `mcp.json` file to the correct path using your desktop management tool. Just be aware that this path changes with each major IDE version, so your deployment automation would need to account for that.
 
 ### Eclipse
 
@@ -171,7 +219,7 @@ Eclipse supports MCP registry browsing via the Copilot Chat MCP icon. Manual con
 
 ### Visual Studio
 
-Visual Studio 17.14+ supports MCP servers configured via the chat panel's tools icon. It supports both remote (HTTP/SSE with OAuth) and local (stdio) servers. The `mcp.json` configuration is accessible through the Visual Studio UI.
+Visual Studio supports MCP servers configured via the chat panel's tools icon. It supports both remote (HTTP/SSE with OAuth) and local (stdio) servers. The `mcp.json` configuration is accessible through the Visual Studio UI.
 
 **Config file location:** Visual Studio stores MCP configuration in an `mcp.json` file. When configured at the project level, this lives in the `.vs/` directory of the solution. User-level configuration is stored under the Visual Studio configuration directory (typically `%LOCALAPPDATA%\Microsoft\VisualStudio\<version>\`).
 
@@ -195,21 +243,21 @@ These apply regardless of which AI coding tool you are using. If it speaks MCP, 
 
 2. **Local config files are user-editable.** Every MCP host application (Copilot, Claude Desktop, Cursor, Windsurf, Codex, etc.) uses local JSON config files to define which servers to connect to. If a developer has access to their machine, they can edit those files. This is not a bug. It is just how computers work. No IDE policy can fully prevent a local user from modifying files they own.
 
-3. **Enforcement is name-based, not cryptographic.** The allowlist mechanisms that do exist match on server name or ID. There is no cryptographic signing or attestation in the MCP spec that ties a server name to a specific verified binary or endpoint. A determined user could point a recognized server name at different code.
+3. **Enforcement is not cryptographic.** There is no signing or attestation in the MCP spec that ties a server name to a specific verified binary or endpoint. The registry policy matches on server name or ID only, so a determined user could point a recognized name at different code. *Update:* Copilot's `managed-settings.json` allowlist narrows this considerably by matching on the actual server URL or exact launch command, but it's still matching, not verifying what's behind that URL or package.
 
-4. **Strict prevention of non-registry servers does not exist yet.** There is no mechanism in any MCP host today that makes it truly impossible to add an unapproved server. The "Registry only" style policies tell the IDE to restrict what it offers, but they cannot make the underlying config file read-only.
+4. **Strict prevention of non-registry servers is still limited.** GitHub documents limits on the preview "Registry only" policy. With the managed-settings allowlist, users can still edit local configuration, but supported clients reject nonmatching servers in scope. Built-in default servers and MCP servers in repository custom agent profiles are exceptions, as explained above.
 
 ### Limitations Specific to GitHub Copilot Policies
 
 These are boundaries of the current Copilot policy system, not MCP itself.
 
-5. **The org/enterprise MCP policy only governs Copilot Business and Enterprise seats.** Users on Copilot Free, Copilot Pro, or Copilot Pro+ are not subject to organizational MCP policies. If your team includes mixed subscription types, some users will not be covered.
+5. **The org/enterprise MCP policy only governs seats your org or enterprise assigns.** Users on Copilot Free, Copilot Pro, or Copilot Pro+ are not subject to organizational MCP policies, and server-managed settings only apply to users licensed by your enterprise. *Update:* MDM-managed and file-based managed settings apply on the device regardless of where the user's license comes from, so device management is how you cover mixed subscription types on corporate machines.
 
 6. **The policy does not reach third-party host applications.** The "MCP servers in Copilot" policy controls Copilot's behavior. It has no effect on other MCP-capable tools like Cursor, Windsurf, Claude Desktop, or OpenAI Codex. If your developers use those tools alongside Copilot, you need separate governance for each.
 
 ### Limitations Specific to VS Code
 
-7. **Device policies are VS Code-only.** The `ChatMCP` and `McpGalleryServiceUrl` enterprise policies are deployed through VS Code's policy framework (MDM/GPO). They do not apply to JetBrains, Visual Studio, Eclipse, or Xcode. Those IDEs rely on the GitHub org-level policy, which is less granular.
+7. **VS Code's own device policies are VS Code-only.** The `ChatMCP` and `McpGalleryServiceUrl` enterprise policies are deployed through VS Code's policy framework (MDM/GPO). They do not apply to JetBrains, Visual Studio, Eclipse, or Xcode. For cross-client enforcement, use Copilot's `managed-settings.json` (Step 3), which can also be delivered via MDM.
 
 8. **`chat.mcp.discovery.enabled` can discover external configs.** If a developer has MCP servers configured in Claude Desktop, enabling this VS Code setting will auto-discover and import those server configurations, potentially bypassing your registry restrictions.
 
@@ -217,10 +265,11 @@ These are boundaries of the current Copilot policy system, not MCP itself.
 
 The governance story is clearly "version 1.0" territory, but that does not mean you are helpless. Most of these mitigations are solid for practical purposes. Remember, you are not trying to stop nation-state actors from bypassing your MCP registry. You are trying to keep well-intentioned developers from accidentally connecting to unvetted tools.
 
-- **Use "Registry only" as a strong signal**, not a hard security boundary. It will prevent casual or accidental use of unapproved servers by the vast majority of developers, and that is the actual risk for most organizations.
+- **Use a `managed-settings.json` allowlist** with `serverUrl` and `serverCommand` matchers. This is GitHub's recommended, generally available control, and it's much harder to sidestep than "Registry only."
+- **Keep a registry for discovery** if it helps developers find approved servers, but don't rely on "Registry only" as your enforcement layer.
 - **Disable MCP entirely** if your security posture requires strict enforcement until better controls are available. This is the safest option for high-compliance environments.
 - **Disable global auto-approval** (`ChatToolsAutoApprove = false`) so even approved tools require explicit confirmation before executing.
-- **Combine with device management.** Use MDM/GPO to deploy VS Code enterprise policies. This is more resistant to casual circumvention than GitHub-level policies alone.
+- **Combine with device management.** Deliver Copilot managed settings via MDM (and VS Code enterprise policies via MDM/GPO) so controls apply on the device before sign-in and regardless of which license a user signs in with.
 - **Account for your full tool landscape.** If your developers use Cursor, Windsurf, Claude, Codex, or any other MCP-capable tool, each one needs its own governance approach. A Copilot-only policy leaves gaps.
 - **Monitor and audit.** Keep an eye on what MCP servers are being used. Even without strict enforcement, visibility is valuable.
 - **Educate your developers.** Make it clear which servers are approved, why the policy exists, and what the risks are. Most people are not trying to bypass security controls; they just need to know what the rules are.
@@ -230,13 +279,13 @@ The governance story is clearly "version 1.0" territory, but that does not mean 
 | Step | Action |
 |---|---|
 | **Create a registry** | Self-host from the open-source repo, or use Azure API Center |
-| **Configure policies** | Set your registry URL and "Registry only" at the enterprise or org level in GitHub |
-| **Enforce in VS Code** | Deploy `ChatMCP` and `McpGalleryServiceUrl` enterprise policies via MDM |
-| **Enforce in other IDEs** | Enable the "MCP servers in Copilot" org/enterprise policy; IDE-specific device policies are limited to VS Code |
-| **Understand the gaps** | Enforcement is name-based, local configs are editable, and some subscription types and third-party tools are not covered |
-| **Mitigate** | Disable auto-approval, combine GitHub policies with device management, monitor usage, and consider disabling MCP if strict enforcement is required |
+| **Configure policies** | Enable "MCP servers in Copilot" and optionally set your registry URL for discovery |
+| **Enforce across Copilot clients** | Define `allowedMcpServers` / `deniedMcpServers` in `managed-settings.json` (GA, recommended) |
+| **Enforce in VS Code** | Optionally add `ChatMCP` and `McpGalleryServiceUrl` enterprise policies via MDM |
+| **Understand the gaps** | Matching isn't cryptographic, custom agent profile MCP configs aren't covered by the lists, and third-party tools are not covered |
+| **Mitigate** | Disable auto-approval, deliver managed settings via device management, monitor usage, and consider disabling MCP if strict enforcement is required |
 
-MCP governance is clearly an area under active development. The bones are there, and for most organizations the current tooling is sufficient to establish meaningful guardrails. Just don't mistake "Registry only" for "impossible to bypass" yet. Keep an eye on the [GitHub docs](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-mcp-usage/configure-mcp-server-access) and the [MCP allowlist enforcement reference](https://docs.github.com/en/copilot/reference/mcp-allowlist-enforcement) for updates as strict enforcement matures.
+MCP governance is clearly an area under active development. The bones are there, and with managed settings the enforcement story for Copilot clients is a lot better than it was in February. Just don't mistake "Registry only" for "impossible to bypass." Keep an eye on the [MCP allowlist docs](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-mcp-usage/configure-enterprise-allowlist), the [registry restriction docs](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-mcp-usage/restrict-based-on-registry), and the [MCP private registry enforcement reference](https://docs.github.com/en/copilot/reference/enterprise-administrators/mcp-private-registry-enforcement) for updates.
 
 ---
 

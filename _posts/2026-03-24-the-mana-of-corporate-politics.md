@@ -105,6 +105,6 @@ The people who navigate corporate environments well aren't the ones playing dirt
 
 Now go refill your mana pool.
 
-## Closing
+---
 
 *Have questions or want to share your experience navigating corporate politics? Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

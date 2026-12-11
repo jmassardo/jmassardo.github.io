@@ -5,6 +5,7 @@ date: 2026-06-03 10:00:00 -0500
 category: Blog
 tags: [github, github-actions, ci-cd, devops, migration, platform-engineering, best-practices, enterprise, reusable-workflows]
 excerpt: "Template repos, reusable workflows, and layered ownership - here's the target architecture for a GitHub Actions platform that scales across teams without creating chaos."
+last_updated: 2026-11-25
 ---
 
 *This is Part 2 of a three-part series on migrating to GitHub Actions at scale. [Part 1: Making the Case for Change](/blog/2026/06/03/migrating-to-github-actions-part-1-making-the-case/) covers the why and the planning. [Part 3: Building the Lego Blocks](/blog/2026/06/03/migrating-to-github-actions-part-3-building-the-lego-blocks/) gets into hands-on implementation.*
@@ -52,7 +53,7 @@ Each layer has a clear owner, a clear responsibility, and a clear interface to t
 
 Template workflows are the front door. They're what developers interact with directly. The goal is to make them so simple and obvious that a developer looks at the options and says, "Oh, I'm building in Java, I'll use the Java one."
 
-These live as [starter workflows](https://docs.github.com/en/actions/sharing-automations/creating-starter-workflows-for-your-organization) in your organization's `.github` repository, or as template repositories that teams can clone.
+These live as [workflow templates](https://docs.github.com/en/actions/how-tos/reuse-automations/create-workflow-templates) (formerly called starter workflows) in your organization's `.github` repository, or as template repositories that teams can clone.
 
 A developer's experience should look like this:
 
@@ -91,7 +92,7 @@ Six meaningful lines of configuration. The developer specifies *what* they're bu
 
 ### Layer 2: Standardized CI/CD Workflows (What the Platform Team Manages)
 
-The orchestration layer lives here. The platform team maintains a repository of [reusable workflows](https://docs.github.com/en/actions/sharing-automations/reusing-workflows) that implement the full CI/CD pipeline for each language/framework.
+The orchestration layer lives here. The platform team maintains a repository of [reusable workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows) that implement the full CI/CD pipeline for each language/framework.
 
 These workflows are opinionated. They encode your organization's standards for how Java apps get built, tested, scanned, packaged, and deployed. They're not infinitely flexible - they're intentionally constrained to the patterns your organization supports.
 
@@ -119,8 +120,8 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: ${{ inputs.java-version }}
           distribution: 'temurin'
@@ -309,7 +310,7 @@ The layered workflow architecture resolves this by **making the standard path th
 - **Reusable workflows encode best practices.** Teams get security scanning, SRE checks, and quality gates without doing anything.
 - **Custom actions handle edge cases.** When a team has a legitimate need that doesn't fit the template, they can extend (not replace) the standard pipeline.
 
-For non-negotiable requirements (security scans, compliance checks), you can use [required workflows](https://docs.github.com/en/actions/sharing-automations/sharing-workflows-secrets-and-runners-with-your-organization) and [repository rulesets](/blog/2026/03/10/scaling-github-rulesets-with-custom-properties/) to enforce them at the organization level. This guarantees that even repos that don't use your templates still run the required checks.
+For non-negotiable requirements (security scans, compliance checks), you can use the **Require workflows to pass before merging** rule in an [organization or enterprise ruleset](https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-workflows-to-pass-before-merging) (this is where the old standalone required workflows feature [now lives](https://github.blog/changelog/2023-08-02-github-actions-required-workflows-will-move-to-repository-rules/)), and target it with [custom properties](/blog/2026/03/10/scaling-github-rulesets-with-custom-properties/) to enforce them at the organization level. This guarantees that even repos that don't use your templates still run the required checks.
 
 The combination of "easy path that includes everything" plus "hard guardrails for non-negotiables" gives you both flexibility and control.
 
@@ -333,7 +334,7 @@ Required workflows handle the non-negotiables. For the rest, make the templates 
 
 ## The Role of Custom Actions
 
-We've talked about template workflows and reusable workflows, but there's a third building block: [custom Actions](https://docs.github.com/en/actions/sharing-automations/creating-actions). While workflows orchestrate the pipeline, Actions handle discrete, reusable tasks.
+We've talked about template workflows and reusable workflows, but there's a third building block: [custom Actions](https://docs.github.com/en/actions/how-tos/create-and-publish-actions). While workflows orchestrate the pipeline, Actions handle discrete, reusable tasks.
 
 Custom actions shine for environment-specific problems:
 
@@ -357,7 +358,7 @@ For a detailed deep-dive on runner scaling patterns, see [GitHub Actions Runner 
 | **Larger runners** | Resource-heavy builds, static IPs (or private Azure v-nets) | Same as GitHub-hosted, larger specs | Higher cost and fewer size/region options than standard hosted runners |
 | **Self-hosted (ARC)** | Private network access, custom tooling, compliance | Multiple clusters, same runner scale set name | Highest operational overhead: cluster management, patching, and on-call ownership |
 
-**Runner groups** segment runners by workload type, environment, or team. Use [custom properties and rulesets](/blog/2026/03/10/scaling-github-rulesets-with-custom-properties/) to control which repos can access which runner groups.
+**Runner groups** segment runners by workload type, environment, or team. Each group has its own [repository access policy](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/manage-access) (all repositories or a selected list), and that's what controls which repos can use which runners. Rulesets don't govern runner access, so keep the selected-repository lists in source control or automate them through the REST API.
 
 **Ephemeral runners** are strongly recommended. Every job gets a clean runner, every time. No state leakage between runs, no "it works on the runner because someone installed something manually three months ago" problems.
 
@@ -412,7 +413,7 @@ The developer sees one workflow. Behind it, four teams' standards are being enfo
 - [ ] **Separate concerns by ownership.** Teams own their layer end-to-end.
 - [ ] **Version and pin everything.** Use semantic releases plus SHA pinning to prevent surprise breakage.
 - [ ] **Compose, don't duplicate.** Workflows call workflows call workflows. One source of truth per concern.
-- [ ] **Enforce non-negotiables with guardrails,** not willpower. Required workflows and rulesets.
+- [ ] **Enforce non-negotiables with guardrails,** not willpower. Rulesets with required workflows.
 
 **Where things live:**
 
@@ -426,3 +427,7 @@ The developer sees one workflow. Behind it, four teams' standards are being enfo
 | Custom actions | `custom-actions` repo | Varies |
 
 *Next up: [Part 3 - Building the Lego Blocks](/blog/2026/06/03/migrating-to-github-actions-part-3-building-the-lego-blocks/) - where we implement the workflows, wire delivery triggers, and add production safety controls.*
+
+---
+
+*Working through CI/CD ownership or platform design decisions? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

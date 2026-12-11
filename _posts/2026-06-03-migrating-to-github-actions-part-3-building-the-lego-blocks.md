@@ -5,6 +5,7 @@ date: 2026-06-03 10:00:00 -0500
 category: Blog
 tags: [github, github-actions, ci-cd, devops, migration, platform-engineering, reusable-workflows, custom-actions, enterprise]
 excerpt: "Time to build. Template workflows, reusable workflows, custom actions, and the composable CI/CD architecture that ties it all together."
+last_updated: 2026-11-25
 ---
 
 *This is Part 3 of a three-part series on migrating to GitHub Actions at scale. [Part 1: Making the Case for Change](/blog/2026/06/03/migrating-to-github-actions-part-1-making-the-case/) covers the why and the planning. [Part 2: What Good Looks Like](/blog/2026/06/03/migrating-to-github-actions-part-2-what-good-looks-like/) covers the target architecture.*
@@ -78,7 +79,7 @@ runs:
   using: 'composite'
   steps:
     - name: Setup JFrog CLI
-      uses: jfrog/setup-jfrog-cli@v4
+      uses: jfrog/setup-jfrog-cli@4c2f06da03095113100534a16d58d8a252680949 # v5.3.5
       env:
         JF_URL: ${{ inputs.artifactory-url }}
         JF_ACCESS_TOKEN: ${{ env.ARTIFACTORY_TOKEN }}
@@ -281,25 +282,25 @@ jobs:
       security-events: write
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ inputs.language != 'auto' && inputs.language || '' }}
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
 
   dependency-scan:
     name: Dependency Vulnerabilities
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Run dependency review
         if: github.event_name == 'pull_request'
-        uses: actions/dependency-review-action@v4
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: ${{ inputs.severity-threshold }}
 
@@ -307,9 +308,12 @@ jobs:
     name: Container Image Scan
     runs-on: ubuntu-latest
     if: inputs.container-image != ''
+    permissions:
+      security-events: write
+      contents: read
     steps:
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ inputs.container-image }}
           format: 'sarif'
@@ -317,7 +321,7 @@ jobs:
           severity: 'CRITICAL,HIGH'
 
       - name: Upload Trivy scan results
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: 'trivy-results.sarif'
 
@@ -325,12 +329,12 @@ jobs:
     name: Secret Detection
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Detect secrets
-        uses: trufflesecurity/trufflehog@main
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:
           extra_args: --only-verified
 
@@ -338,7 +342,7 @@ jobs:
     name: License Compliance
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check licenses
         # Your org's specific license compliance tooling
@@ -368,6 +372,8 @@ jobs:
           fi
 ```
 {% endraw %}
+
+A note on the pins: every third-party action above is pinned to a full commit SHA with the release tag in a trailing comment. That is not paranoia. In March 2026 the Trivy ecosystem had a brief supply chain compromise ([GHSA-69fq-xp46-6x23 / CVE-2026-33634](https://github.com/advisories/GHSA-69fq-xp46-6x23)) that affected `aquasecurity/trivy-action` versions before 0.35.0. Anyone referencing `@master` or a mutable tag pulled whatever was there at the time. Pin to a SHA from a release you've reviewed, and let Dependabot or Renovate propose the bumps. Also note that the current majors of these actions run on Node.js 24, which needs self-hosted runners on [v2.327.1](https://github.com/actions/runner/releases/tag/v2.327.1) or later.
 
 The security team can add, remove, or update any scanner in this workflow without touching any other team's code. When they decide to add SBOM generation next quarter, it's one PR to this repo.
 
@@ -404,7 +410,7 @@ jobs:
     runs-on: ubuntu-latest
     if: inputs.deploy-target == 'kubernetes'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Validate resource limits
         run: |
@@ -436,7 +442,7 @@ jobs:
     runs-on: ubuntu-latest
     if: inputs.require-health-endpoint
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Verify health endpoint configuration
         run: |
@@ -456,7 +462,7 @@ jobs:
     name: Observability Configuration
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check for monitoring configuration
         run: |
@@ -502,9 +508,9 @@ jobs:
     name: Code Style
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: ${{ inputs.java-version }}
           distribution: 'temurin'
@@ -521,9 +527,9 @@ jobs:
     name: Code Coverage
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: ${{ inputs.java-version }}
           distribution: 'temurin'
@@ -551,7 +557,7 @@ jobs:
     name: Dependency Freshness
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check for outdated dependencies
         run: |
@@ -616,9 +622,9 @@ jobs:
       image-tag: ${{ steps.meta.outputs.version }}
       image-digest: ${{ steps.build-image.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: ${{ inputs.java-version }}
           distribution: 'temurin'
@@ -655,7 +661,7 @@ jobs:
 
       - name: Docker meta
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: artifactory.internal.company.com/docker/${{ github.repository }}
           tags: |
@@ -666,7 +672,7 @@ jobs:
       - name: Build and push container image
         id: build-image
         if: inputs.deploy-target != 'none'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: ${{ github.ref == 'refs/heads/main' }}
@@ -675,7 +681,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
           path: |
@@ -727,7 +733,7 @@ jobs:
       name: staging
       url: ${{ steps.deploy.outputs.deployment-url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: my-org/custom-actions/deploy-to-k8s@v1
         id: deploy
@@ -750,7 +756,7 @@ jobs:
       name: production
       url: ${{ steps.deploy.outputs.deployment-url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: my-org/custom-actions/deploy-to-k8s@v1
         id: deploy
@@ -800,7 +806,7 @@ jobs:
     environment:
       name: ${{ inputs.environment }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: my-org/custom-actions/deploy-to-k8s@v1
         id: deploy
@@ -906,7 +912,7 @@ permissions:
 
 steps:
   - name: Configure AWS credentials via OIDC
-    uses: aws-actions/configure-aws-credentials@v4
+    uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
     with:
       role-to-assume: arn:aws:iam::123456789012:role/github-actions-deploy
       aws-region: us-east-1
@@ -916,7 +922,7 @@ Reserve environment secrets for values that cannot yet be federated.
 
 ## Starter Templates: The Developer Interface
 
-The final layer. Starter templates are what developers see when they click "New workflow" in their repository. They live in your organization's `.github` repository.
+The final layer. Starter templates are what developers see when they click "New workflow" in their repository. They live in your organization's `.github` repository. GitHub's docs now call these [workflow templates](https://docs.github.com/en/actions/how-tos/reuse-automations/create-workflow-templates) (the older "starter workflows" name is retired), so search for that term if you're following along in the docs.
 
 ### Setting Up the Template Repository
 
@@ -1074,7 +1080,7 @@ jobs:
   test-gradle:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./setup-artifactory
         with:
@@ -1094,7 +1100,7 @@ jobs:
   test-maven:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./setup-artifactory
         with:
@@ -1171,13 +1177,19 @@ For the complete runner scaling guide, see [GitHub Actions Runner Scaling Patter
 
 **Runner groups** let you segment access. Your deployment jobs should target runners that have network access to your clusters. Your CI jobs don't need that access and shouldn't have it (principle of least privilege).
 
-Use [runner group assignment with rulesets](/blog/2026/03/10/scaling-github-rulesets-with-custom-properties/) to ensure production deployment runners are only accessible to repos that should be deploying to production.
+Set each runner group's [repository access policy](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/manage-access) to **Selected repositories** so production deployment runners are only reachable from repos that should be deploying to production. Pair that with [deployment environments and protection rules](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) so the right people approve the right deploys.
 
 ## Governance and Required Workflows
 
-For checks that must run on every repository (not just repos that opt into your templates), use [required workflows](https://docs.github.com/en/actions/sharing-automations/sharing-workflows-secrets-and-runners-with-your-organization) at the organization level.
+For checks that must run on every repository (not just repos that opt into your templates), use the **Require workflows to pass before merging** rule in an [organization or enterprise ruleset](https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-workflows-to-pass-before-merging). This is where the old standalone "required workflows" feature [moved in 2023](https://github.blog/changelog/2023-08-02-github-actions-required-workflows-will-move-to-repository-rules/), so if you find older guides pointing at an Actions settings page for this, that page is gone.
 
-Pair required workflows with [repository rulesets and custom properties](/blog/2026/03/10/scaling-github-rulesets-with-custom-properties/) for targeted enforcement:
+A few practical notes:
+
+- The workflow file lives in a central repo (for example `my-org/security-workflows`), and that repo's visibility must match the targets: a public workflow can run anywhere in the org, an internal one only on internal and private repos, a private one only on private repos.
+- You pick the workflow by repo, path, and ref (branch, tag, or SHA). Pin it the same way you pin everything else.
+- On GitHub Enterprise Cloud, roll it out in **Evaluate** mode first so you can see what would have been blocked before you actually block merges.
+
+Target the ruleset with [custom properties](/blog/2026/03/10/scaling-github-rulesets-with-custom-properties/) for precise enforcement:
 
 - **All repositories:** Secret detection, license compliance
 - **Repositories with `compliance-level: high`:** Full SAST scan, SBOM generation, artifact attestation
@@ -1201,14 +1213,14 @@ Why not advocate pure lift-and-shift as the destination:
 
 - Legacy pipelines usually encode local workarounds, duplicated logic, and inconsistent security controls
 - Direct conversion often produces repo-by-repo workflows, not layered reusable workflows with clear ownership
-- Converted pipelines still need to be refactored into templates, reusable workflows, required workflows, and runner-group guardrails
+- Converted pipelines still need to be refactored into templates, reusable workflows, ruleset-required workflows, and runner-group guardrails
 
 Practical pattern:
 
 1. Convert legacy workflows with Copilot migration tooling
 2. Validate functional parity in a pilot repo
 3. Refactor into your standardized platform workflows and templates
-4. Enforce non-negotiables with required workflows and rulesets
+4. Enforce non-negotiables with the ruleset "Require workflows to pass before merging" rule
 5. Pin dependencies to SHAs and automate update PRs
 
 ## Migration Execution Checklist
@@ -1241,7 +1253,7 @@ Implementation checklist, in build order:
 
 - [ ] Add language pipelines for remaining tech stacks
 - [ ] Roll out to remaining teams
-- [ ] Implement required workflows for non-negotiable checks
+- [ ] Add a "Require workflows to pass before merging" ruleset for non-negotiable checks
 - [ ] Decommission old CI/CD platform pipelines as teams migrate
 
 ## Summary and Key Takeaways
@@ -1260,7 +1272,7 @@ We've built a complete composable CI/CD platform from the ground up. What we cov
 - [ ] **Build bottom-up.** Custom actions first, then specialized workflows, then platform workflows, then templates.
 - [ ] **Test your CI/CD platform like software.** Every workflow and action repo needs its own CI.
 - [ ] **Version and pin everything.** Use semantic releases for communication and SHA pinning for consumers.
-- [ ] **Use required workflows for non-negotiables.** Templates handle the happy path; required workflows handle the guardrails.
+- [ ] **Use ruleset-required workflows for non-negotiables.** Templates handle the happy path; rulesets handle the guardrails.
 - [ ] **Start small.** One language pipeline, two pilot teams. Expand after you've validated the pattern works.
 
 This architecture looks like more complexity upfront. In practice, it's less complexity distributed more intelligently. Teams own their pieces, changes flow automatically, and developers get a five-minute path to a fully standardized CI/CD pipeline.
@@ -1278,3 +1290,7 @@ Across this three-part series, we've covered:
 If you're starting a CI/CD migration, start with Part 1. Get the organizational alignment right before you write any YAML. Then use Part 2 for ownership and architecture decisions, and Part 3 as the implementation playbook for composable workflows and production delivery safety.
 
 Good luck out there. Your pipelines will thank you.
+
+---
+
+*Have questions about reusable workflows or lessons from your own Actions migration? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

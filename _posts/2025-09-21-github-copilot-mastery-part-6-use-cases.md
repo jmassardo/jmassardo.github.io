@@ -2,6 +2,7 @@
 layout: post
 title: "GitHub Copilot Mastery Part 6: Real-World Use Cases That Transform Development"
 date: 2025-09-21 10:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [github-copilot, debugging, refactoring, testing, security, use-cases]
 excerpt: "Discover powerful real-world applications of GitHub Copilot for debugging, functionality analysis, refactoring, testing automation, and security analysis. Master the practical skills that separate good developers from great ones."
@@ -879,57 +880,35 @@ The real power emerges when you combine multiple use cases in sophisticated work
 
 ### Complete Development Lifecycle Integration
 
-```typescript
-// Workflow that combines all use cases
-class DevelopmentWorkflow {
-    async performCompleteAnalysis(codebase: string): Promise<AnalysisReport> {
-        // 1. Security Analysis First
-        const securityResults = await this.copilot.analyzeCodeSecurity({
-            path: codebase,
-            checks: ['vulnerabilities', 'auth', 'data-protection', 'injection']
-        });
+The original version of this section showed a `DevelopmentWorkflow` class calling methods like `this.copilot.analyzeCodeSecurity()`. Copilot doesn't expose an API like that. The way to package "security first, then functionality, then refactoring, then tests, then a roadmap" today is a [custom agent](https://docs.github.com/en/copilot/reference/custom-agents-configuration) that most Copilot surfaces can run. Save this as `.github/agents/codebase-review.agent.md`:
 
-        // 2. Functionality Analysis
-        const functionalityAnalysis = await this.copilot.analyzeFunctionality({
-            path: codebase,
-            focus: ['architecture', 'patterns', 'missing-features', 'improvements']
-        });
+```markdown
+---
+name: codebase-review
+description: Runs a full security, functionality, refactoring, and testing review and writes an improvement roadmap
+tools: ['read', 'search', 'execute', 'edit']
+---
+Review the code under the path the user gives you, in this order:
 
-        // 3. Performance and Refactoring Opportunities
-        const refactoringAnalysis = await this.copilot.analyzeRefactoringOpportunities({
-            path: codebase,
-            criteria: ['performance', 'maintainability', 'testability', 'patterns']
-        });
+1. **Security**: vulnerabilities, authentication and authorization, data protection, injection risks
+2. **Functionality**: architecture, patterns, missing features, improvement opportunities
+3. **Refactoring**: performance, maintainability, and testability problems
+4. **Testing**: gaps in unit, integration, security, and performance tests (run the existing suite first)
+5. **Roadmap**: combine the findings into a risk-prioritized plan
 
-        // 4. Generate Comprehensive Test Strategy
-        const testingStrategy = await this.copilot.generateTestingStrategy({
-            codebase,
-            coverage: 'comprehensive',
-            types: ['unit', 'integration', 'security', 'performance']
-        });
-
-        // 5. Create Improvement Roadmap
-        const roadmap = await this.copilot.createImprovementRoadmap({
-            securityResults,
-            functionalityAnalysis,
-            refactoringAnalysis,
-            testingStrategy,
-            prioritization: 'risk-based'
-        });
-
-        return {
-            security: securityResults,
-            functionality: functionalityAnalysis,
-            refactoring: refactoringAnalysis,
-            testing: testingStrategy,
-            roadmap: roadmap,
-            recommendations: this.consolidateRecommendations([
-                securityResults, functionalityAnalysis, refactoringAnalysis
-            ])
-        };
-    }
-}
+Write the result to docs/reviews/<path>-review.md with one section per step.
+Do not change application code.
 ```
+
+Then run it wherever it fits:
+- **In your IDE**: pick **codebase-review** from the agents dropdown in Copilot Chat and ask it to review `src/payments`
+- **In your terminal**: `copilot --agent=codebase-review -p "Review src/payments" --allow-tool='write'`
+- **In the background on GitHub**: assign an issue to Copilot, choose the agent, and Copilot cloud agent opens a pull request with the review ([starting Copilot sessions](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/start-copilot-sessions))
+
+Pair it with the built-in features that cover parts of this lifecycle automatically:
+- **Copilot code review** on eligible pull requests covered by an automatic-review setting or ruleset. Enable reviews of drafts and new pushes separately if you want them ([configure automatic review](https://docs.github.com/en/copilot/how-tos/copilot-on-github/set-up-copilot/configure-code-review)).
+- **Copilot Autofix** for code scanning alerts ([about Autofix](https://docs.github.com/en/code-security/concepts/code-scanning/autofix-for-code-scanning))
+- **Copilot cloud agent** for follow-up work such as "raise test coverage for the payments module to 80%"
 
 ## Key Takeaways
 
@@ -966,11 +945,11 @@ The key to mastery is practice. Start with one use case that addresses your bigg
 ## Additional Resources
 
 - [GitHub Copilot Documentation](https://docs.github.com/en/copilot)
-- [GitHub Copilot Trust Center](https://resources.github.com/copilot-trust-center/)
-- [Copilot Security Best Practices](https://docs.github.com/en/copilot/managing-copilot/managing-github-copilot-in-your-organization/reviewing-your-security-logs-for-github-copilot)
-- [GitHub Copilot Community](https://github.com/community/discussions/categories/copilot)
-- [AI-Powered Development Blog](https://github.blog/category/ai/)
+- [GitHub Trust Center](https://github.com/trust-center)
+- [Reviewing Audit Logs for Copilot](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/review-audit-logs)
+- [GitHub Copilot Community](https://github.com/orgs/community/discussions/categories/copilot-conversations)
+- [AI and ML on the GitHub Blog](https://github.blog/ai-and-ml/)
 
 ---
 
-*This concludes the GitHub Copilot Mastery series. Thank you for following along on this journey from beginner to expert. Now go forth and build amazing things with your AI coding companion! Find me on [GitHub](https://github.com/jmassardo) or [LinkedIn](https://www.linkedin.com/in/jenna-massardo/).*
+*This concludes the GitHub Copilot Mastery series. Thank you for following along on this journey from beginner to expert. Now go forth and build amazing things with your AI coding companion! Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

@@ -2,6 +2,7 @@
 layout: post
 title: "GitHub Well-Architected for Financial Services, Part 5: Code Scanning and Software Supply Chain"
 date: 2026-11-10 10:05:00 -0600
+last_updated: 2026-12-11
 category: Blog
 tags: [github, well-architected, financial-services, compliance, security, governance, code-scanning, supply-chain, dependabot, sbom]
 excerpt: "Apply GitHub Well-Architected to secure banking software and shared dependencies through fast developer feedback, accountable risk-based remediation, enforced release controls, and artifact-bound evidence."
@@ -85,8 +86,9 @@ Check runner, scanner, remediation-tracking, and provenance availability before 
 |---|---|---|---|---|
 | GitHub Code Security | Purchasable | Purchasable | Purchasable | Purchasable; required for **all** repos, including public |
 | Code scanning runners | GitHub-hosted or self-hosted | Same | Same | **Self-hosted only** (no GitHub-hosted runners) |
-| Optional Copilot Autofix suggestions | Yes | Yes | Not listed as unavailable | **Not in the GHES 3.22 Code Security feature list** |
-| Security campaigns | Yes | Yes | Not listed as unavailable | Not in the GHES 3.22 feature list |
+| Optional Copilot Autofix suggestions | With Code Security for private/internal repositories | Same | Verify availability on your enterprise before relying on it | **Not in the GHES 3.22 Code Security feature list** |
+| Agentic autofix for default-branch alerts | [GA with Code Security or Advanced Security](https://blog.github.com/changelog/2026-10-15-agentic-autofix-for-code-scanning-alerts-general-availability/); consumes AI credits | Same | Included in GA rollout | Not included in the documented GA rollout |
+| Security campaigns for code scanning | With Code Security | Same | Verify availability on your enterprise before relying on it | Not in the GHES 3.22 feature list |
 | Dependabot | Built in | Built in | Built in; org/enterprise **dependency insights unavailable** | Requires **GitHub Connect** and **self-hosted runners**; advisories sync hourly |
 | Open source license compliance policy | Yes | Yes | Yes (explicitly supported) | Not available (GHEC feature) |
 | Artifact attestations | Yes | Yes | Yes | **Not available** |
@@ -537,3 +539,7 @@ Regulatory sources are linked in **The requirements**; implementation procedures
 - [Custom properties best practices](https://learn.github.com/well-architected/library/governance/recommendations/managing-repositories-at-scale/custom-properties-best-practices/) for classification owners.
 - [Enabling security features at scale](https://docs.github.com/en/code-security/concepts/security-at-scale/organization-security) for organization-wide rollout.
 - [GitHub pre-release terms](https://docs.github.com/en/site-policy/github-terms/github-pre-release-license-terms) for preview evaluations.
+
+---
+
+*Building a code scanning or software supply chain security program? Share your experiences on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

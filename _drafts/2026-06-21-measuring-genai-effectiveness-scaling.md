@@ -464,6 +464,6 @@ You don't need to jump straight to the enterprise pattern. Start with Parts 1-3.
 
 The bottom line: measuring GenAI effectiveness is not about Copilot metrics in isolation. It's about correlating AI adoption with actual developer outcomes. Whether you're running this for a 20-person team or a 15,000-person enterprise, the metrics that matter are the same. Only the plumbing changes.
 
-## Closing
+---
 
 *Building developer metrics at enterprise scale? I'd love to hear about your architecture. Find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

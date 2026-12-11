@@ -2,6 +2,7 @@
 layout: post
 title: "GitHub Well-Architected for Financial Services: Series Overview and Compliance Mapping"
 date: 2026-11-10 10:00:00 -0600
+last_updated: 2026-12-11
 category: Blog
 tags: [github, well-architected, financial-services, compliance, security, governance, regulatory, enterprise]
 excerpt: "How to apply GitHub Well-Architected at a financial institution: govern the platform, design for resilience, secure software, improve collaboration, and make delivery more effective within regulatory requirements."
@@ -136,7 +137,7 @@ AI adoption does not define the platform’s maturity. Parts 1–6 provide a pla
 
 ## Scope and deployment baseline
 
-The series defaults to **GHEC with data residency, including Enterprise Managed Users**. [Part 1](/blog/github-waf-financial-services/platform-foundation/#choosing-your-deployment-model) owns the decision criteria, separation benefits, data-flow exceptions, and alternatives. Each technical part covers its deployment-specific differences; GHES comparisons use **3.22**, subject to the actual plan and release.
+The series defaults to **GHEC with data residency, including Enterprise Managed Users**. [Part 1](/blog/github-waf-financial-services/platform-foundation/#choosing-your-deployment-model) owns the decision criteria, separation benefits, data-flow exceptions, and alternatives. GHES comparisons use the [3.22 GA series](https://blog.github.com/changelog/2026-09-08-github-enterprise-server-3-22-is-now-generally-available/), not the [3.23 release candidate](https://blog.github.com/changelog/2026-11-20-github-enterprise-server-3-23-release-candidate/). Verify the feature against your exact plan and patch release.
 
 Examples are design patterns, not implemented controls until institution-specific IDs, integrations, and approvals are completed and tested. Second line validates applicability and adequacy; internal audit determines its testing independently. Production guidance uses supported GA releases and GA features only. Beta, preview, and release-candidate capabilities are excluded, including supplemental controls. [Part 1's GA production baseline](/blog/github-waf-financial-services/platform-foundation/#feature-availability-and-preview-controls) governs feature selection; local caveats identify exclusions and production alternatives.
 
@@ -253,3 +254,7 @@ Choose a path through the overview, seven technical parts, and leadership brief:
 ## References
 
 Framework resources are linked in [What GitHub Well-Architected brings to the table](#what-github-well-architected-brings-to-the-table); official regulatory sources are in [the landscape](#the-regulatory-landscape-we-cover). Technical parts link the procedures and citations relevant to their controls.
+
+---
+
+*Applying GitHub Well-Architected guidance in financial services? I'd love to hear about your challenges. Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

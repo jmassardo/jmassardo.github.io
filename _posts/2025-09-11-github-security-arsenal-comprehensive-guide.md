@@ -2,6 +2,7 @@
 layout: post
 title: "From Security Alerts to Fixes: A Developer's Guide to GitHub Security Remediation"
 date: 2025-09-11 14:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [github, security, devops, automation, codeql, copilot, vulnerability-remediation]
 excerpt: "Your security team configured CodeQL and now you have dozens of alerts. Here's how to efficiently review, understand, and fix security vulnerabilities from individual code reviews with Copilot to organization-wide remediation campaigns."
@@ -36,13 +37,15 @@ The first step in fixing security issues is actually understanding what you're d
 
 Open VS Code in your repository and let's start with a security-focused code review. This is your first line of defense and helps you understand the landscape before diving into specific alerts.
 
+> **Update (November 2026):** Earlier versions of this post prefixed these prompts with the `@github` chat participant. Chat participants are deprecated in VS Code and aren't supported in the Copilot harness ([VS Code chat participant API](https://code.visualstudio.com/api/extension-guides/ai/chat)). Just ask in agent mode, attach the file with `#file` (or `#codebase` for a wider search), and let the agent read the code itself.
+
 **Starting a Security Review:**
 
-1. Open the Copilot Chat panel (Ctrl+Shift+I)
+1. Open the Chat view (Ctrl+Alt+I on Windows/Linux, Ctrl+Cmd+I on macOS) and pick the **Agent** mode
 2. Use this prompt to get a security overview:
 
 ```
-@github Can you review this file for security vulnerabilities and explain any issues you find?
+Review #file:app.py for security vulnerabilities and explain any issues you find.
 
 Focus on:
 - Input validation problems
@@ -71,7 +74,7 @@ def get_user(user_id):
 
 Ask Copilot:
 ```
-@github Review this Flask route for security issues
+Review the get_user Flask route in #file:app.py for security issues
 ```
 
 Copilot will identify:
@@ -82,10 +85,10 @@ Copilot will identify:
 
 ### Deep Diving into Specific Alerts
 
-When you have CodeQL alerts, use Copilot to understand them better:
+When you have CodeQL alerts, use Copilot to understand them better. If you've added the [GitHub MCP server](https://github.com/github/github-mcp-server) with the `code_security` toolset enabled, the agent can pull the alert itself with its `get_code_scanning_alert` and `list_code_scanning_alerts` tools instead of you pasting it in:
 
 ```
-@github I have a CodeQL alert for "SQL injection" on line 15. Can you:
+I have a CodeQL alert for "SQL injection" on line 15. Can you:
 1. Explain how this vulnerability could be exploited
 2. Show me the data flow that makes this dangerous  
 3. Provide 2-3 different ways to fix it
@@ -101,19 +104,23 @@ This gives you much richer context than just reading the alert description.
 For repositories with many alerts, ask Copilot to help prioritize:
 
 ```
-@github I have 23 security alerts in this repository. Can you help me prioritize which ones to fix first based on:
+I have 23 security alerts in this repository. Can you help me prioritize which ones to fix first based on:
 - Severity and exploitability
 - Whether they're in critical code paths
 - How easy they are to fix
 
-Here's my alert summary: [paste alert list]
+Here's my alert summary: [paste alert list, or ask the agent to list open code scanning alerts via the GitHub MCP server]
 ```
+
+**Want a repeatable reviewer?** Save the prompt as a [custom agent](https://docs.github.com/en/copilot/concepts/customizations/custom-agents) (for example `.github/agents/security-reviewer.agent.md` with `tools: ['read', 'search']`) so everyone on the team gets the same read-only security review. On pull requests, [Copilot code review](https://docs.github.com/en/copilot/how-tos/copilot-on-github/use-copilot-agents/copilot-code-review) gives you a second pass without leaving GitHub.
 
 ---
 
 ## Automated Fixes with Copilot Autofix
 
 Once you understand your vulnerabilities, it's time to fix them. Copilot Autofix can generate patches for many security issues automatically, which is incredibly powerful when you're dealing with multiple similar vulnerabilities.
+
+**Licensing note:** [Copilot Autofix](https://docs.github.com/en/code-security/concepts/code-scanning/autofix-for-code-scanning) is available on all public repositories, and on private and internal repositories with GitHub Code Security (the code half of what used to be sold as the GitHub Advanced Security bundle). You don't need a separate Copilot license for it.
 
 ### How to Use Autofix
 
@@ -200,8 +207,20 @@ Never merge autofix suggestions without proper testing:
 # Create a test branch for the autofix
 git checkout -b security-fix-sql-injection
 
-# Apply the autofix (via GitHub web interface or CLI)
-gh api repos/:owner/:repo/code-scanning/alerts/:alert-id/autofix
+# Push the branch so the autofix has somewhere to land
+git push -u origin security-fix-sql-injection
+
+# Ask for an autofix (202 = generating, 200 = one already exists)
+gh api --method POST repos/{owner}/{repo}/code-scanning/alerts/42/autofix
+
+# Check status until it reports "success"
+gh api repos/{owner}/{repo}/code-scanning/alerts/42/autofix --jq '.status'
+
+# Commit the fix to your branch, then pull it down
+gh api --method POST repos/{owner}/{repo}/code-scanning/alerts/42/autofix/commits \
+  -f target_ref=refs/heads/security-fix-sql-injection \
+  -f message="Fix SQL injection (code scanning alert 42)"
+git pull
 
 # Run your test suite
 npm test
@@ -213,6 +232,8 @@ python -m pytest
 # Manual testing for security fixes
 # Test edge cases, error conditions, and functionality
 ```
+
+`gh api` fills in `{owner}` and `{repo}` from the current repository, and `42` is the alert number from the alert's URL. These are the documented [autofix REST endpoints](https://docs.github.com/en/rest/code-scanning/code-scanning#create-an-autofix-for-a-code-scanning-alert). Autofix works from the default branch's alert, so the target branch must already exist.
 
 ### Batch Processing Autofix
 
@@ -231,7 +252,7 @@ When you're dealing with the same security issue across multiple repositories, o
 
 ### What Are Security Campaigns?
 
-Security campaigns help you coordinate vulnerability remediation across multiple repositories in your organization. Think of them as organized, systematic approaches to fixing the same issue everywhere it exists.
+[Security campaigns](https://docs.github.com/en/code-security/concepts/security-at-scale/about-security-campaigns) are a built-in GitHub feature for coordinating vulnerability remediation across multiple repositories in your organization. You pick a set of alerts (up to 1,000), give the campaign managers, a due date, and a contact link, and GitHub tracks progress for you. When you launch a code campaign, its alerts are automatically submitted to Copilot Autofix, and where agentic autofix is enabled you can **Assign to Copilot** directly. Campaigns for secret scanning alerts are in public preview.
 
 **Perfect Campaign Scenarios:**
 - The same SQL injection pattern appears in 15 different repositories
@@ -266,18 +287,19 @@ Security campaigns help you coordinate vulnerability remediation across multiple
 
 **2. Campaign Execution**
 
-Use GitHub's organization-wide security overview to track progress:
+Create the campaign from your organization's security overview ([Creating and managing security campaigns](https://docs.github.com/en/code-security/how-tos/manage-security-alerts/remediate-alerts-at-scale/creating-managing-security-campaigns)):
 
-1. Navigate to your organization's **Security** tab
-2. Filter alerts by vulnerability type (e.g., "SQL injection")
-3. Sort by repository to see distribution
-4. Create issues in each affected repository with remediation guidelines
+1. Navigate to your organization's **Security** tab and click **Campaigns** in the sidebar
+2. Click **Create campaign**, then choose **From template** or **From code scanning filters**
+3. Scope the alerts with a filter such as `is:open autofilter:true tag:external/cwe/cwe-089` (or `rule:py/sql-injection`)
+4. Set the name, description, due date, managers, and contact link, then publish
+5. Optionally tick **Create issues for N repositories in this campaign** so every affected repository gets a tracking issue automatically
 
 **3. Providing Remediation Guidance**
 
-Create a campaign issue template:
+Use the campaign description (and contact link) for the shared guidance, and if you want richer repository-level instructions, here's a template for the tracking issues:
 
-```markdown
+````markdown
 ## SQL Injection Remediation - Campaign #2023-Q4-01
 
 ### Vulnerability Summary
@@ -315,8 +337,8 @@ cursor.execute(query, (user_input,))
 ### Need Help?
 - Office hours: Tuesdays 2-3pm in #security-campaign
 - Slack: #security-support
-- Documentation: [Internal Security Guidelines](link)
-```
+- Documentation: Add your internal security guidelines link here.
+````
 
 ### Campaign Monitoring and Metrics
 
@@ -341,43 +363,35 @@ Track campaign success with these metrics:
 
 **GitHub CLI for Bulk Operations:**
 
-```bash
-# List all SQL injection alerts across org repositories
-gh api graphql -f query='
-  query($org: String!) {
-    organization(login: $org) {
-      repositories(first: 100) {
-        nodes {
-          name
-          codeqlAlert: repositoryVulnerabilityAlerts(
-            first: 100
-            states: OPEN
-          ) {
-            nodes {
-              rule {
-                description
-              }
-              severity
-            }
-          }
-        }
-      }
-    }
-  }
-' -F org="your-org"
+The [REST API for security campaigns](https://docs.github.com/en/rest/campaigns/campaigns) and the [organization code scanning alerts endpoint](https://docs.github.com/en/rest/code-scanning/code-scanning#list-code-scanning-alerts-for-an-organization) let you script the whole thing (you need to be an org owner or security manager):
 
-# Create campaign issues in affected repositories
-for repo in user-service billing-api reporting-dashboard; do
-  gh issue create \
-    --repo "your-org/$repo" \
-    --title "SQL Injection Remediation - Campaign Q4-01" \
-    --body-file campaign-template.md \
-    --label "security,campaign"
-done
+```bash
+# Count open SQL injection alerts per repository across the org
+gh api --paginate "orgs/your-org/code-scanning/alerts?state=open&tool_name=CodeQL&per_page=100" \
+  --jq '.[] | select(any(.rule.tags[]?; . == "external/cwe/cwe-089")) | .repository.name' \
+  | sort | uniq -c
+
+# Create a campaign for specific alerts and let GitHub open the tracking issues
+gh api --method POST orgs/your-org/campaigns --input - <<'EOF'
+{
+  "name": "SQL Injection Remediation Q4",
+  "description": "Fix CWE-89 SQL injection alerts. See the linked guide for patterns.",
+  "managers": ["security-lead"],
+  "ends_at": "2027-01-31T23:59:59Z",
+  "contact_link": "https://github.com/orgs/your-org/discussions",
+  "code_scanning_alerts": [
+    { "repository_id": 123456, "alert_numbers": [3, 7, 12] }
+  ],
+  "generate_issues": true
+}
+EOF
 ```
+
+Get each `repository_id` from `gh api repos/your-org/REPO --jq .id`.
 
 **Automated Progress Tracking:**
 
+{% raw %}
 ```yaml
 # .github/workflows/campaign-tracker.yml
 name: Security Campaign Tracker
@@ -391,12 +405,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Generate Campaign Report
+        env:
+          # PAT or GitHub App token for an org owner or security manager
+          GH_TOKEN: ${{ secrets.SECURITY_REPORT_TOKEN }}
         run: |
-          # Query GitHub API for alert status
-          # Generate progress report
-          # Post to Slack/Teams
-          # Update campaign tracking issue
+          gh api orgs/your-org/campaigns/1 \
+            --jq '"\(.name): \(.alert_stats.closed_count) closed, \(.alert_stats.in_progress_count) in progress, \(.alert_stats.open_count) open"' \
+            >> "$GITHUB_STEP_SUMMARY"
+          # Post the same line to Slack/Teams or a tracking issue if you like
 ```
+{% endraw %}
 
 ---
 
@@ -594,4 +612,4 @@ Start with understanding one vulnerability deeply, apply the fix carefully, and 
 
 ---
 
-*Have you used Copilot autofix for security vulnerabilities? How did it work for your use case? I'm always interested in hearing about real-world security remediation experiences - find me on [GitHub](https://github.com/jmassardo) or [LinkedIn](https://www.linkedin.com/in/jenna-massardo/).*
+*Have you used Copilot autofix for security vulnerabilities? How did it work for your use case? I'm always interested in hearing about real-world security remediation experiences - find me on [GitHub](https://github.com/jmassardo), [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), or [Bluesky](https://bsky.app/profile/jmassardo.bsky.social).*

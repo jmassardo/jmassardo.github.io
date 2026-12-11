@@ -2,6 +2,7 @@
 layout: post
 title: "Tiny Tractors, Enterprise Problems: Deploying Copilot Plugins Across Teams"
 date: 2026-11-23 10:00:00 -0500
+last_updated: 2026-12-11
 category: Blog
 tags: [github, copilot, devops, platform-engineering, automation, developer-tools]
 excerpt: "A fictional tiny-tractor company shows how to distribute Copilot plugins across development, security, and SRE teams without turning overlapping memberships into configuration roulette."
@@ -94,7 +95,7 @@ At Balcony Tractor Co., a frontend package can be available to everyone without 
 
 As reviewed on November 23, 2026, the [key-specific support table][managed-reference] lists both `enabledPlugins` and `extraKnownMarketplaces` as supported in Copilot CLI, VS Code, the GitHub Copilot app, JetBrains IDEs, and GitHub Actions-backed Copilot cloud sessions. It lists both as **unsupported in cloud sandbox sessions**.
 
-Those two rows do not carry minimum-version footnotes in the reviewed reference. That is not a guarantee for every old client build, plugin component, or other policy key. Check the current table and its footnotes against the exact clients and session types you deploy.
+GitHub [announced general availability](https://github.blog/changelog/2026-10-28-repository-plugin-defaults-and-enterprise-plugin-controls-generally-available/) for repository defaults and enterprise plugin controls in Copilot CLI, VS Code, and the GitHub Copilot app. Use the key-specific table for additional clients and session types; it doesn't guarantee that every plugin component works on every client.
 
 ## Separate Content from Governance
 
@@ -543,7 +544,7 @@ For tighter source controls, `strictKnownMarketplaces` restricts marketplace sou
 
 `strictPluginOnlyCustomization` is a separate optional policy for selected customization categories, with its own client and session semantics. Consult the [management guide][manage-plugins] before adding it; this walkthrough does not enable either restriction.
 
-Plugin-provided MCP configuration also does not host a remote service, grant access, remove authentication, or override a policy disabling MCP. Keep credentials out of committed configuration.
+Plugin-provided MCP configuration also does not host a remote service, grant access, remove authentication, or override a policy disabling MCP. Use the separate [MCP allowlist and denylist](https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-mcp-usage/configure-enterprise-allowlist) to restrict server URLs or launch commands on supported surfaces. Their client matrix differs from the plugin controls: the allowlist and denylist apply in cloud sandbox sessions but not GitHub Actions-backed Copilot cloud sessions. Keep credentials out of committed configuration.
 
 Finally, this is a **server-managed** design. MDM can target device groups, and file-based delivery is another option, but enterprise team mappings are not a portable targeting mechanism for those methods. Native MDM uses OS-managed string values, not simply this nested JSON file. See [deployment methods and precedence][deployment].
 
@@ -580,3 +581,7 @@ Nine square feet of tomatoes should not require seven onboarding documents.
 [team-settings]: https://docs.github.com/en/enterprise-cloud@latest/copilot/how-tos/administer-copilot/manage-for-enterprise/use-managed-settings/override-settings-for-teams
 [copilot-only]: https://docs.github.com/en/enterprise-cloud@latest/copilot/how-tos/administer-copilot/manage-for-enterprise/use-managed-settings/copilot-business-only
 [deployment]: https://docs.github.com/en/enterprise-cloud@latest/copilot/how-tos/administer-copilot/manage-for-enterprise/use-managed-settings/deploy-managed-settings
+
+---
+
+*Rolling out Copilot plugins or managed settings across teams? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

@@ -5,6 +5,7 @@ date: 2026-06-08 10:00:00 -0500
 category: Blog
 tags: [github, api, automation, devops, best-practices, platform-engineering]
 excerpt: "Pull up a chair. This workshop-style guide walks through how real teams build GitHub API integrations that avoid over-polling, over-scoped auth, and rate-limit chaos in production."
+last_updated: 2026-12-11
 ---
 
 Picture this: you are in a conference room with twelve engineers, one product manager, and one platform lead who has already said, "our integration works fine," three times in the first five minutes.
@@ -74,10 +75,17 @@ Example REST baseline:
 ```bash
 curl -L \
   -H "Accept: application/vnd.github+json" \
-  -H "X-GitHub-Api-Version: 2022-11-28" \
+  -H "X-GitHub-Api-Version: 2026-03-10" \
   -H "Authorization: Bearer $GITHUB_TOKEN" \
   https://api.github.com/repos/OWNER/REPO/issues
 ```
+
+Always send `X-GitHub-Api-Version`. Requests without it silently default to `2022-11-28`, which is still supported but is no longer the newest version. Pinning the header makes upgrades a deliberate change you can test instead of a surprise. When you move to [`2026-03-10`](https://docs.github.com/en/rest/about-the-rest-api/api-versions), read the [breaking changes](https://docs.github.com/en/rest/about-the-rest-api/breaking-changes) first. Two that bite automation code:
+
+- `GET /rate_limit` no longer returns the top-level `rate` object. Read `resources.core` (and `resources.graphql`, `resources.search`, and so on) instead.
+- `DELETE /app/installations/{installation_id}` now returns `202 Accepted` instead of `204 No Content`, so don't hard-code a 204 success check.
+
+GitHub documents a 24-month support window after a newer version is released. On GitHub.com, `2022-11-28` is scheduled to reach end of support on **March 10, 2028**. An explicitly requested unsupported version returns `410 Gone`, so watch for `Deprecation` and `Sunset` response headers. For GHES, check the [API versions available on your server release](https://docs.github.com/en/enterprise-server@latest/rest/about-the-rest-api/api-versions).
 
 Official docs:
 
@@ -140,7 +148,7 @@ That combination beats high-frequency polling every time.
 
 Official docs:
 
-- [About webhooks](https://docs.github.com/en/webhooks-and-events/webhooks/about-webhooks)
+- [About webhooks](https://docs.github.com/en/webhooks/about-webhooks)
 - [Best practices for using webhooks](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks)
 
 ## Authentication: Scope Is a Security Feature
@@ -153,7 +161,7 @@ In practice, auth choices are architecture choices. They define blast radius, au
 
 ### When to use fine-grained PATs
 
-Use fine-grained personal access tokens for:
+Fine-grained PATs have been [generally available](https://github.blog/changelog/2025-03-18-fine-grained-pats-are-now-generally-available/) since March 2025, so there's no "beta" excuse left for defaulting to classic tokens. Use fine-grained personal access tokens for:
 
 - Short-lived user-owned scripts
 - Small operational tasks with clear repo scope
@@ -187,7 +195,7 @@ The workshop rule of thumb:
 
 Official docs:
 
-- [About authentication to GitHub](https://docs.github.com/en/rest/overview/authenticating-to-the-rest-api)
+- [Authenticating to the REST API](https://docs.github.com/en/rest/authentication/authenticating-to-the-rest-api)
 - [Fine-grained personal access tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 - [About GitHub Apps](https://docs.github.com/en/apps/creating-github-apps/about-creating-github-apps)
 - [Make authenticated requests](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api?apiVersion=2026-03-10#make-authenticated-requests)
@@ -225,8 +233,8 @@ If your integration can only succeed by being loud, it is not production-ready y
 
 Official docs:
 
-- [Rate limits for the REST API](https://docs.github.com/en/rest/overview/rate-limits-for-the-rest-api)
-- [Best practices for integrators](https://docs.github.com/en/rest/guides/best-practices-for-integrators)
+- [Rate limits for the REST API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+- [Best practices for using the REST API](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api)
 - [Handle rate limit errors appropriately](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api?apiVersion=2026-03-10#handle-rate-limit-errors-appropriately)
 
 ### Good vs Bad: Handling Rate Limits
@@ -301,8 +309,9 @@ Real workshop example (open issues list in one repository):
 # 1) First call: get current data and the ETag
 curl -sD headers.txt -o body.json \
   -H "Accept: application/vnd.github+json" \
+  -H "X-GitHub-Api-Version: 2026-03-10" \
   -H "Authorization: Bearer $GITHUB_TOKEN" \
-  https://api.github.com/repos/OWNER/REPO/issues?state=open&per_page=30
+  "https://api.github.com/repos/OWNER/REPO/issues?state=open&per_page=30"
 
 # 2) Grab ETag from response headers
 etag=$(awk 'BEGIN{IGNORECASE=1}/^ETag:/{print $2}' headers.txt | tr -d '\r')
@@ -311,6 +320,7 @@ echo "ETag is: $etag"
 # 3) Re-check later with If-None-Match
 curl -i -s \
   -H "Accept: application/vnd.github+json" \
+  -H "X-GitHub-Api-Version: 2026-03-10" \
   -H "Authorization: Bearer $GITHUB_TOKEN" \
   -H "If-None-Match: $etag" \
   "https://api.github.com/repos/OWNER/REPO/issues?state=open&per_page=30"
@@ -440,7 +450,7 @@ Official docs:
 
 - [Follow redirects](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api?apiVersion=2026-03-10#follow-redirects)
 - [Do not manually parse URLs](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api?apiVersion=2026-03-10#do-not-manually-parse-urls)
-- [Using pagination in the REST API](https://docs.github.com/en/rest/guides/using-pagination-in-the-rest-api)
+- [Using pagination in the REST API](https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api)
 
 ## Reference Architecture for a Well-Behaved Integration
 
@@ -587,3 +597,7 @@ Start with secure auth and strict scopes. Shift from polling-first to event-firs
 If this were a live workshop, this is where I would hand you a marker and ask: "Which one integration are we fixing first?"
 
 Your move: pick one integration this week, run the checklist, and fix the two biggest citizenship gaps first. Use the best-practice map above as your review rubric. Then rerun the same exercise in 30 days. Good API citizenship is a habit, not a one-time migration.
+
+---
+
+*Have an API integration lesson worth sharing? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*

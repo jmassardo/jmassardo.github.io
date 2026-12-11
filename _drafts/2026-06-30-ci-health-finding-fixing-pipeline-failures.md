@@ -359,3 +359,7 @@ The data pipeline and the ownership map are the two foundations everything else 
 
 Your pipeline should help your engineers ship faster and safer. At 40,000 repos, that's not a wish  -  it's an engineering discipline.
 
+---
+
+*What's your team's biggest CI reliability headache? Compare notes with me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*
+

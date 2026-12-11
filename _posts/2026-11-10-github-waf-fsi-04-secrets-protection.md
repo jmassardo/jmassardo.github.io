@@ -2,6 +2,7 @@
 layout: post
 title: "GitHub Well-Architected for Financial Services, Part 4: Secrets Protection"
 date: 2026-11-10 10:04:00 -0600
+last_updated: 2026-12-11
 category: Blog
 tags: [github, well-architected, financial-services, compliance, security, governance, secret-scanning, push-protection, devsecops]
 excerpt: "Apply GitHub Well-Architected to credential protection across banking applications, payments pipelines, and infrastructure repositories, with safe development paths, owned rotation, tested recovery, and verifiable containment."
@@ -93,7 +94,7 @@ DORA's key-management RTS and [NYDFS 500.15](https://www.dfs.ny.gov/cybersecurit
 
 Sources: [secret scanning availability](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning) and [public monitoring](https://docs.github.com/en/code-security/concepts/secret-security/public-monitoring). **GHES shops** should validate each core control against 3.22 and maintain institution-owned external leak detection where public monitoring is unavailable. Internal credential formats need custom patterns regardless of deployment model.
 
-<a id="control-8-historical-scanning-and-your-day-zero-baseline"></a>
+<div id="control-8-historical-scanning-and-your-day-zero-baseline"></div>
 
 ## Admission: historical scanning and your day-zero baseline
 
@@ -103,7 +104,7 @@ Enablement [scans all Git history and branches, issues, PRs, discussions, and wi
 
 **Verify:** retain the pre-rollout assessment and per-repository `GET /repos/{owner}/{repo}/secret-scanning/scan-history` results. Correlate `secret_scanning_scan.completed` events and backfill completion to the inventory. Repeat admission checks for new organizations and transfers. This supplies the historical-exposure baseline for [US-FFIEC-INFOSEC](https://ithandbook.ffiec.gov/it-booklets/information-security) and [CA-OSFI-B13](https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/technology-cyber-risk-management).
 
-<a id="control-1-license-and-enforce-secret-protection-centrally"></a>
+<div id="control-1-license-and-enforce-secret-protection-centrally"></div>
 
 ## Control 1: Enable and enforce Secret Protection centrally
 
@@ -281,7 +282,7 @@ Internal containment/triage starts at detection (`created_at` for a GitHub alert
 
 Where conditions overlap, the highest severity and shortest applicable deadline win. An active production password does not get a three-day generic-pattern delay.
 
-<a id="the-workflow"></a>
+<div id="the-workflow"></div>
 
 ### Containment and issuer-confirmed revocation
 
@@ -295,7 +296,7 @@ Adapt GitHub's [leaked-secret procedure](https://docs.github.com/en/code-securit
 6. **Verify containment before closure.** Require provider confirmation with an effective revocation timestamp or a fresh, post-remediation `inactive` validity result where supported. A previously cached inactive value, owner assertion, unknown result or `resolution: revoked` is insufficient. If only inactivity is proven, record verification time as an upper bound, not an invented exact revocation time.
 7. **Close as `revoked`** only after retaining that evidence and independent review, with a sanitized ticket link in the [alert timeline](https://docs.github.com/en/code-security/how-tos/manage-security-alerts/manage-secret-scanning-alerts/resolving-alerts). False positives/test data need distinct approved decisions and cannot inflate containment success.
 
-<a id="separate-detection-exposure-containment-and-closure"></a>
+<div id="separate-detection-exposure-containment-and-closure"></div>
 
 ### Timestamps and incident-response handoff
 
@@ -347,7 +348,7 @@ The enterprise endpoint (`GET /enterprises/{enterprise}/secret-scanning/alerts`)
 
 Join these sanitized metadata extracts to the institutional incident register and provider evidence. This post does **not** implement that integration. Monthly reporting includes all open/closed alerts, confirmed containment, unknown revocation/exposure, overdue triage by actual tier/calendar, and notification compliance. Fail and alert for API/permission failures, missing pages or unmatched incidents; an empty extract requires an independently validated zero population.
 
-<a id="control-9-fewer-secrets-to-leak-oidc-and-scoped-platform-secrets"></a>
+<div id="control-9-fewer-secrets-to-leak-oidc-and-scoped-platform-secrets"></div>
 
 ## Control 8: Fewer secrets to leak (OIDC and scoped platform secrets)
 
@@ -405,7 +406,7 @@ Make safe development the easiest path:
 
 Ownership and approved rotation standards are **policy obligations**. A suggested 30-minute non-production setup target or a zero-interruption planned rotation goal is a **service objective**, calibrated per service. Missing a target creates engineering work; it neither proves a regulatory breach nor excuses an exposed key.
 
-<a id="control-10-secrets-outside-repository-history"></a>
+<div id="control-10-secrets-outside-repository-history"></div>
 
 ## Control 9: Secrets outside repository history
 
@@ -413,14 +414,14 @@ GitHub's [documented scanning surfaces](https://docs.github.com/en/code-security
 
 | Surface | Production coverage / institution-owned prerequisite |
 |---|---|
-| Actions logs and artifacts | Secret masking is not comprehensive detection. Avoid echoing credentials, use synthetic negative tests for transformations/masking failures, and deploy approved detective scans of retained logs/artifacts. Restrict download and archive access. See [secure use of Actions](https://docs.github.com/en/actions/reference/security/secure-use). |
+| Actions logs and artifacts | Secret masking is not comprehensive detection. On GHEC with GitHub Secret Protection or GitHub Advanced Security, [enable secret scanning for Actions workflow logs](https://blog.github.com/changelog/2026-12-08-secret-scanning-alerts-for-github-actions-workflow-logs/) where supported; it is GA, off by default, and scans supported provider patterns after a run ends in repositories with secret scanning enabled. Alerts do not remove secrets from logs, and this feature does not scan artifacts. Avoid echoing credentials, use synthetic masking tests, and keep approved detective scans for gaps. Restrict download and archive access. |
 | Codespaces and runner workspaces/caches | Developer workspaces and PR jobs use non-production credentials only. Approved deployment jobs use Control 8/Part 6's scoped identity. Apply endpoint/workspace scanning and DLP, teardown/cache cleanup, and least-privilege distribution; confirm coverage with platform owners. |
 | Package archives and infrastructure outputs | Inspect approved package contents and state/output handling before publication. Keep credentials out of build contexts, images, plans, and diagnostic bundles; restrict retained copies and test the institution's detectors. |
 | Clones, forks, mirrors and evidence/SIEM archives | Owner-managed DLP/detective scanning and classified access boundaries. Sanitized metadata in ordinary evidence; raw secret-bearing evidence only in a separately authorized incident vault. Account for every copy in containment and purge decisions. |
 
 AppSec maintains a coverage register with **surface, owner, detector, cadence, retention, last negative test, gap and target date**. Missing coverage needs a tested GA alternative or named, time-limited second-line risk acceptance that cannot waive legal/contractual obligations. Validate detection with synthetic canaries, not live credentials. A secret on any surface uses the same provider-verification and incident-clock process. Part 7 extends this register to prompts and agent sessions without assuming repository scanning covers them.
 
-<a id="incident-determination-and-notification-clocks"></a>
+<div id="incident-determination-and-notification-clocks"></div>
 
 ## Reference: incident determination and notification clocks
 
@@ -502,3 +503,7 @@ Sources are linked in [The requirements](#the-requirements), the [notification-c
 - [Push-ruleset bypass mode schema](https://docs.github.com/en/rest/orgs/rules#create-an-organization-repository-ruleset) (generic lifecycle owned by Part 3)
 - [GitHub Pre-release License Terms](https://docs.github.com/en/site-policy/github-terms/github-pre-release-license-terms)
 - [OpenID Connect](https://docs.github.com/en/actions/concepts/security/openid-connect)
+
+---
+
+*Questions about rolling out secrets protection or handling bypasses? Find me on [LinkedIn](https://www.linkedin.com/in/jenna-massardo/), [Bluesky](https://bsky.app/profile/jmassardo.bsky.social), or [GitHub](https://github.com/jmassardo).*
